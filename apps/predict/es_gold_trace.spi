@@ -1,0 +1,55 @@
+///- --package .
+:# es_gold_trace static =
+    :< testing
+
+:< sm'_operators
+:< network
+
+:== pair = es_gold_tie::validation_pair
+
+:== pick = es_gold_tie::tie_pick
+
+:= flag (b : bool) : string = ? b ?> "1" |: "0"
+
+:= verdicts_text (k : es_gold_guard::guard_run) (s : pair) (p : pick) : string =
+    := fast = es_gold_guard::within k::g k::student s
+    "\t" ++# flag fast ++# "\t" ++# flag (es_gold_tie::kept es_gold_tie::LeadGold s p)
+
+:= trace_text (seed : u32) (at : i32) (k : es_gold_guard::guard_run) (s : pair) (p : pick) : string =
+    "trace\t" ++#? seed ++# "\t" ++#? at ++# "\t" ++#? s::gold ++# "\t" ++#? s::clear ++# verdicts_text k s p
+
+:= chosen (k : es_gold_guard::guard_run) (r : weight_round) (s : pair) (p : pick) : pick =
+    ? es_gold_guard::admitted k::g k::student s p ?> es_gold_guard::candidate_of r s |: p
+
+:~ ^ trace_climb (k : es_gold_capguard::capguard_run) (seed : u32) (r : weight_round) (p : pick) : pick =
+    := s = es_gold_tie::validation_of k::g::v r::parent::w
+    console::write_line (trace_text seed r::index k::g s p)
+    := best = chosen k::g r s p
+    ? r::index < k::c::v::base::last_generation ?> trace_climb k seed (es_gold_capped::next_capped k::c r) best |: best
+
+:= student_text (seed : u32) (s : pair) : string = "student\t" ++#? seed ++# "\t" ++#? s::gold ++# "\t" ++#? s::clear
+
+:= traced_pick (v : es_validated::validated_plan) (k : es_gold_capguard::capguard_run) (seed : u32) : pick =
+    := start = bc_student::student_weights ()
+    trace_climb k seed (first_round k::c::j (curve::search_of v::base seed) start) (es_gold_tie::nothing_tied start)
+
+:= trace_seed (v : es_validated::validated_plan) (seed : u32) : () =
+    := k = es_gold_capguard::run_of v (bc_student::student_weights ())
+    console::write_line (student_text seed k::g::student)
+    := p = traced_pick v k seed
+    console::write_line ("picked\t" ++#? seed ++# "\t" ++#? p::at)
+
+:~ ^ trace_seeds (v : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        trace_seed v seed
+        trace_seeds v (seed + 1u32) last
+
+:= main () : i32 =
+    := v = es_gold_capguard_long::long_plan (es_gold_capguard_long::generations_env ()) (es_gold_wide::env_plan ())
+    := first, last = es_gold_capped::seeds_env 113u32 116u32
+    trace_seeds v first last
+    0i32
+
+///> c
+:# a_flag_prints_one_or_zero =
+    (es_gold_trace::flag !+, es_gold_trace::flag !-) |> _assert_eq ("1", "0")

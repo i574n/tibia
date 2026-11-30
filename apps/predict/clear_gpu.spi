@@ -1,0 +1,21 @@
+///- --package .
+:# clear_gpu static =
+    :< testing
+
+:< hunting_pack
+:< lanes
+
+:= gpu_lane () : u32 =
+    run_target \|
+        | Wgsl => \ () => $'spiral_lane' : u32
+        | _ => \ () => 0u32
+
+:= one_clear_worth (lane : u32) : i32 =
+    worth
+        (CheapClearWithin (clear_limit_ms ()))
+        (spot ())
+        (network_tactic (network::hand_wired_healer ()))
+        (training_first () + lane)
+        1
+
+:= main () : i32 = one_clear_worth (gpu_lane ())

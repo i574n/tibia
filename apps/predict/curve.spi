@@ -1,0 +1,84 @@
+///- --package .
+:# curve static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:== curve_plan =
+    {
+        heldout_first : u32
+        heldout_count : i32
+        train_seeds : i32
+        last_generation : i32
+        train_margin_percent : i32
+    }
+
+:= first_plan () : curve_plan =
+    { heldout_first = 4001; heldout_count = 200; train_seeds = 16; last_generation = 16; train_margin_percent = 100 }
+
+:= offspring () : i32 = 64
+
+:= clear_score (t : tactic) (first : u32) (count : i32) : i32 =
+    worth (CheapClearWithin (lanes::clear_limit_ms ())) (lanes::spot ()) t first count
+
+:= indep (w : network::weights) : tactic = bc_indep::student_tactic w
+
+:== train_judge = { seeds : i32; limit_ms : i32 }
+
+:! margin_plan = train_judge
+
+:< network
+
+:+ judge margin_plan =
+    \ (margin_plan t) w => worth (CheapClearWithin t::limit_ms) (lanes::spot ()) (indep w) (training_first ()) t::seeds
+
+:= judge_of (p : curve_plan) : margin_plan =
+    margin_plan { seeds = p::train_seeds; limit_ms = lanes::clear_limit_ms () * p::train_margin_percent / 100 }
+
+:= search_of (p : curve_plan) (seed : u32) : weight_search =
+    { seed = seed; generations = p::last_generation; offspring = offspring (); spread = 256 }
+
+:= checkpoint (index : i32) : bool = index = 0 || index = 1 || index = 2 || index = 4 || index = 8 || index = 16
+
+:= heldout (p : curve_plan) (t : tactic) : i32 = clear_score t p::heldout_first p::heldout_count
+
+:= row (p : curve_plan) (arm : string) (generations : i32) (seed : u32) (score : i32) : string =
+    := spent = generations * offspring () * p::train_seeds
+    arm ++# "\t" ++#? generations ++# "\t" ++#? seed ++# "\t" ++#? score ++# "\t" ++#? spent
+
+:= round_row (p : curve_plan) (arm : string) (seed : u32) (r : weight_round) : string =
+    row p arm r::index seed (heldout p (indep r::parent::w))
+
+:= next_round (p : curve_plan) (r : weight_round) : weight_round =
+    next_weight_round r (offspring_by (judge_of p) r 0 r::parent)
+
+:~ ^ climb_printing (p : curve_plan) (arm : string) (seed : u32) (r : weight_round) : () =
+    ? checkpoint r::index ?> console::write_line (round_row p arm seed r)
+    ? r::index < p::last_generation ?> climb_printing p arm seed (next_round p r)
+
+:= print_arm (p : curve_plan) (arm : string) (start : weights) (seed : u32) : () =
+    climb_printing p arm seed (first_round (judge_of p) (search_of p seed) start)
+
+:~ ^ print_seeds (p : curve_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_arm p "es_from_student" (bc_student::student_weights ()) seed
+        print_arm p "es_from_zero" (zero_weights ()) seed
+        print_seeds p (seed + 1u32) last
+
+:~ ^ print_arm_seeds (p : curve_plan) (arm : string) (start : weights) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_arm p arm start seed
+        print_arm_seeds p arm start (seed + 1u32) last
+
+:= header () : () = console::write_line "arm\tgenerations\tsearch_seed\theldout_score\tclears_spent"
+
+:= fixed_rows (p : curve_plan) : () =
+    console::write_line (row p "frozen_student" 0 0u32 (heldout p (indep (bc_student::student_weights ()))))
+    console::write_line (row p "rules" 0 0u32 (heldout p (bc_run::teacher ())))
+
+:= main () : i32 =
+    header ()
+    fixed_rows (first_plan ())
+    print_seeds (first_plan ()) 1u32 4u32
+    0i32

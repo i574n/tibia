@@ -1,0 +1,17 @@
+///- --package .
+:< sm'_operators
+:< hunting_pack
+
+:= ledger_line (seed : u32) : string =
+    := l = es_paired_gold::seed_ledger (es_paired::student ()) seed
+    "student\t" ++#? seed ++# "\t" ++#? l::clear_potions ++# "\t" ++#? l::clear_deaths ++# "\t" ++#? l::clear_ms
+
+:~ ^ print_from (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        console::write_line (ledger_line seed)
+        print_from (seed + 1u32) last
+
+:= main () : i32 =
+    console::write_line "row\tseed\tpotions\tdeaths\tclear_ms"
+    print_from 8101u32 8300u32
+    0i32

@@ -64,7 +64,7 @@
     [
         rows::arena_results_cyclops_pr9::table ()
         rows::arena_results_cyclops_pz_check::table ()
-        rows::arena_results_cyclops_startsync_1018::table ()
+        rows::arena_results_cyclops_startsync::table ()
     ]
 
 := arena_h () : list table_rows::table_row =
@@ -76,7 +76,7 @@
 
 := arena_i () : list table_rows::table_row =
     [
-        rows::arena_results_hunter_diag_1019::table ()
+        rows::arena_results_hunter_diag::table ()
         rows::arena_results_hunter_leadtrace::table ()
         rows::arena_results_hunter_pc10::table ()
     ]

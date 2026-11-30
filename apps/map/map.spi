@@ -6,8 +6,6 @@
 :< items
 :< walk
 
-:== bytes = array u8
-
 := otbm_node_start () : u8 = 254u8
 := otbm_node_end () : u8 = 255u8
 := otbm_escape () : u8 = 253u8
@@ -26,7 +24,6 @@
 
 := tile_props_before_attributes () : i32 = 2
 := house_tile_props_before_attributes () : i32 = 6
-:= item_id_limit () : i32 = 65536
 := node_depth_limit () : i32 = 256
 
 := climbable_height_items () : i32 = 3
@@ -42,20 +39,6 @@
 := row_word_count () : i32 = (spot_side () + row_word_bits () - 1) / row_word_bits ()
 
 := (++) (a : string) (b : string) : string = sm'::(++#) a b
-
-:= byte (b : bytes) (i : i32) : i32 = conv (index b i)
-
-:= known_item (identity : i32) : bool = identity >= 0 && identity < item_id_limit ()
-
-:= filled \* t. (count : i32) (value : t) : array t =
-    := x : array t = create count
-    :~ ^ fill (i : i32) : () =
-        ? i < count ?>
-            set x i value
-            fill (i + 1)
-    fill 0
-    x
-
 
 := bit_set (cells : array bool) (row : i32) (column : i32) : bool =
     column < spot_side () && index cells (row * spot_side () + column)
@@ -97,7 +80,7 @@
         words_from cells words (cell + 1)
 
 := row_words (cells : array bool) : array u32 =
-    := words : array u32 = filled (spot_side () * row_word_count ()) 0u32
+    := words : array u32 = kinds::filled (spot_side () * row_word_count ()) 0u32
     words_from cells words 0
     words
 
@@ -106,7 +89,7 @@
 :== table_item = i32 * string
 
 := items_by (count : i32) (item : i32 -> table_item) : array table_item =
-    := items : array table_item = filled count (0, "")
+    := items : array table_item = kinds::filled count (0, "")
     :~ ^ fill (i : i32) : () =
         ? i < count ?>
             set items i (item i)
@@ -406,7 +389,7 @@
 ///> rust
 ///> c
 :# row_spans_merge_runs_into_ranges =
-    := cells : array bool = filled (spot_side () * spot_side ()) !-
+    := cells : array bool = kinds::filled (spot_side () * spot_side ()) !-
     set cells 45 !+
     set cells 47 !+
     set cells 48 !+
@@ -415,10 +398,12 @@
 ///> rust
 ///> c
 :# row_spans_of_an_empty_row_is_empty =
-    row_spans (filled (spot_side () * spot_side ()) !-) 1 |> _assert_eq ""
+    row_spans (kinds::filled (spot_side () * spot_side ()) !-) 1 |> _assert_eq ""
+
+:= map_marks (kinds : item_kinds) : array bool * array bool = item_marks kinds (read_input "TIBIA_MAP_ITEMS")
 
 := main () =
-    := kinds_row, items = kinds_rows (read_input "TIBIA_MAP_APPEARANCES"), read_input "TIBIA_MAP_ITEMS"
-    := exits, teleports = item_marks (index kinds_row 0) items
+    := kinds_row = kinds_rows (read_input "TIBIA_MAP_APPEARANCES")
+    := exits, teleports = map_marks (index kinds_row 0)
     := grid = index (walk_rows (read_input "TIBIA_MAP_OTBM", kinds_row, exits, teleports)) 0
     report grid exits

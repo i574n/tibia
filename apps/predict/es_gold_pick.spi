@@ -1,0 +1,52 @@
+///- --package .
+:# es_gold_pick static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:= the_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 6101; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 6301; validation_count = 100 }
+
+:~ ^ gold_sum (t : tactic) (seed : u32) (last : u32) (acc : i32) : i32 =
+    ? seed > last ?> acc |: gold_sum t (seed + 1u32) last (acc + es_paired_gold::seed_gold t seed)
+
+:= gold_validation (v : es_validated::validated_plan) (w : network::weights) : i32 =
+    := first = v::validation_first
+    gold_sum (curve::indep w) first (first + conv v::validation_count - 1u32) 0
+
+:= kept (score : i32) (best : i32) : bool = score > best
+
+:= gold_better (v : es_validated::validated_plan) (r : network::weight_round) (p : es_validated::pick) : es_validated::pick =
+    := score = gold_validation v r::parent::w
+    ? kept score p::score ?> { w = r::parent::w; at = r::index; score = score } |: p
+
+:~ ^ climb_gold (v : es_validated::validated_plan) (r : network::weight_round) (p : es_validated::pick) : es_validated::pick =
+    := best = gold_better v r p
+    ? r::index < v::base::last_generation ?> climb_gold v (curve::next_round v::base r) best |: best
+
+:= first_gold_round (v : es_validated::validated_plan) (start : network::weights) (seed : u32) : network::weight_round =
+    network::first_round (curve::judge_of v::base) (curve::search_of v::base seed) start
+
+:= gold_search_from (v : es_validated::validated_plan) (start : network::weights) (seed : u32) : es_validated::pick =
+    climb_gold v (first_gold_round v start seed) (es_validated::nothing_picked start)
+
+:= print_gold_pick (q : es_validated::validated_plan) (seed : u32) : () =
+    := p = gold_search_from q (bc_student::student_weights ()) seed
+    console::write_line (es_paired_gold::both_text q seed p)
+
+:~ ^ print_seeds (q : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_gold_pick q seed
+        print_seeds q (seed + 1u32) last
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    print_seeds (the_plan ()) 33u32 40u32
+    0i32
+
+///> c
+:# less_gold_lost_is_kept =
+    (kept (0 - 90) (0 - 100), kept (0 - 100) (0 - 90), kept (0 - 100) (0 - 100)) |> _assert_eq (true, false, false)

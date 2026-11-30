@@ -1,0 +1,1283 @@
+///- --package .
+:# tfs_cpu_borrow_hugepage static =
+    :< testing
+
+:< sm'_operators
+
+:= p1_1_a () : array f64 = ;[ 1059f64; 952f64; 1019f64; 1036f64; 1081f64; 1104f64 ]
+
+:= p1_1_b () : array f64 = ;[ 1064f64; 1050f64; 1020f64; 1011f64; 977f64; 1026f64 ]
+
+:= p1_1 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V15C"; ms = append (p1_1_a ()) (p1_1_b ()) }
+
+:= p1_2_a () : array f64 = ;[ 1048f64; 960f64; 1065f64; 1006f64; 1021f64; 988f64 ]
+
+:= p1_2_b () : array f64 = ;[ 963f64; 976f64; 1000f64; 985f64; 972f64; 1010f64 ]
+
+:= p1_2 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V15C.aa"; ms = append (p1_2_a ()) (p1_2_b ()) }
+
+:= p1_3_a () : array f64 = ;[ 952f64; 918f64; 917f64; 927f64; 964f64; 930f64 ]
+
+:= p1_3_b () : array f64 = ;[ 916f64; 920f64; 929f64; 929f64; 938f64; 930f64 ]
+
+:= p1_3 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V17"; ms = append (p1_3_a ()) (p1_3_b ()) }
+
+:= p1_4_a () : array f64 = ;[ 959f64; 932f64; 965f64; 934f64; 929f64; 918f64 ]
+
+:= p1_4_b () : array f64 = ;[ 911f64; 939f64; 916f64; 937f64; 951f64; 923f64 ]
+
+:= p1_4 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V17.aa"; ms = append (p1_4_a ()) (p1_4_b ()) }
+
+:= p1_5_a () : array f64 = ;[ 1295f64; 1280f64; 1226f64; 1280f64; 1237f64; 1222f64 ]
+
+:= p1_5_b () : array f64 = ;[ 1238f64; 1334f64; 1231f64; 1300f64; 1279f64; 1250f64 ]
+
+:= p1_5 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "RUNFASTW"; ms = append (p1_5_a ()) (p1_5_b ()) }
+
+:= p1_6_a () : array f64 = ;[ 1284f64; 1311f64; 1286f64; 1312f64; 1212f64; 1273f64 ]
+
+:= p1_6_b () : array f64 = ;[ 1304f64; 1318f64; 1318f64; 1267f64; 1261f64; 1272f64 ]
+
+:= p1_6 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p1_6_a ()) (p1_6_b ()) }
+
+:= p1_7_a () : array f64 = ;[ 1087f64; 1013f64; 1060f64; 1035f64; 1014f64; 1060f64 ]
+
+:= p1_7_b () : array f64 = ;[ 1028f64; 1152f64; 1082f64; 1039f64; 1049f64; 1026f64 ]
+
+:= p1_7 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "MOJO"; ms = append (p1_7_a ()) (p1_7_b ()) }
+
+:= p1_8_a () : array f64 = ;[ 1142f64; 1020f64; 1045f64; 1048f64; 1003f64; 1052f64 ]
+
+:= p1_8_b () : array f64 = ;[ 1081f64; 1086f64; 1043f64; 1046f64; 1161f64; 1097f64 ]
+
+:= p1_8 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "MOJO.aa"; ms = append (p1_8_a ()) (p1_8_b ()) }
+
+:= p1_9_a () : array f64 = ;[ 329f64; 343f64; 330f64; 328f64; 327f64; 324f64 ]
+
+:= p1_9_b () : array f64 = ;[ 342f64; 326f64; 337f64; 678f64; 342f64; 319f64 ]
+
+:= p1_9 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V15C"; ms = append (p1_9_a ()) (p1_9_b ()) }
+
+:= p1_10_a () : array f64 = ;[ 316f64; 345f64; 312f64; 330f64; 340f64; 324f64 ]
+
+:= p1_10_b () : array f64 = ;[ 332f64; 330f64; 354f64; 323f64; 334f64; 306f64 ]
+
+:= p1_10 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V15C.aa"; ms = append (p1_10_a ()) (p1_10_b ()) }
+
+:= p1_11_a () : array f64 = ;[ 298f64; 299f64; 297f64; 313f64; 310f64; 300f64 ]
+
+:= p1_11_b () : array f64 = ;[ 327f64; 308f64; 301f64; 310f64; 305f64; 291f64 ]
+
+:= p1_11 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V17"; ms = append (p1_11_a ()) (p1_11_b ()) }
+
+:= p1_12_a () : array f64 = ;[ 292f64; 308f64; 298f64; 291f64; 325f64; 311f64 ]
+
+:= p1_12_b () : array f64 = ;[ 313f64; 307f64; 295f64; 310f64; 304f64; 305f64 ]
+
+:= p1_12 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V17.aa"; ms = append (p1_12_a ()) (p1_12_b ()) }
+
+:= p1_13_a () : array f64 = ;[ 399f64; 399f64; 385f64; 363f64; 424f64; 376f64 ]
+
+:= p1_13_b () : array f64 = ;[ 420f64; 383f64; 359f64; 375f64; 382f64; 399f64 ]
+
+:= p1_13 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "RUNOMPW"; ms = append (p1_13_a ()) (p1_13_b ()) }
+
+:= p1_14_a () : array f64 = ;[ 385f64; 413f64; 386f64; 365f64; 386f64; 408f64 ]
+
+:= p1_14_b () : array f64 = ;[ 382f64; 388f64; 360f64; 377f64; 405f64; 364f64 ]
+
+:= p1_14 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p1_14_a ()) (p1_14_b ()) }
+
+:= p1_15_a () : array f64 = ;[ 494f64; 517f64; 512f64; 482f64; 538f64; 537f64 ]
+
+:= p1_15_b () : array f64 = ;[ 540f64; 563f64; 509f64; 520f64; 530f64; 492f64 ]
+
+:= p1_15 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "MOJO"; ms = append (p1_15_a ()) (p1_15_b ()) }
+
+:= p1_16_a () : array f64 = ;[ 559f64; 529f64; 530f64; 608f64; 531f64; 587f64 ]
+
+:= p1_16_b () : array f64 = ;[ 513f64; 554f64; 540f64; 586f64; 508f64; 486f64 ]
+
+:= p1_16 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "MOJO.aa"; ms = append (p1_16_a ()) (p1_16_b ()) }
+
+:= p1_17_a () : array f64 = ;[ 2630f64; 2756f64; 2605f64; 2609f64; 2636f64; 2661f64 ]
+
+:= p1_17_b () : array f64 = ;[ 2654f64; 2884f64; 2947f64; 2678f64; 2706f64; 2727f64 ]
+
+:= p1_17 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V15C"; ms = append (p1_17_a ()) (p1_17_b ()) }
+
+:= p1_18_a () : array f64 = ;[ 2625f64; 2622f64; 2625f64; 2627f64; 2637f64; 2656f64 ]
+
+:= p1_18_b () : array f64 = ;[ 2658f64; 2858f64; 2975f64; 2700f64; 2697f64; 2686f64 ]
+
+:= p1_18 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V15C.aa"; ms = append (p1_18_a ()) (p1_18_b ()) }
+
+:= p1_19_a () : array f64 = ;[ 2426f64; 2434f64; 2441f64; 2436f64; 2454f64; 2537f64 ]
+
+:= p1_19_b () : array f64 = ;[ 2474f64; 2760f64; 3040f64; 2506f64; 2544f64; 2522f64 ]
+
+:= p1_19 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V17"; ms = append (p1_19_a ()) (p1_19_b ()) }
+
+:= p1_20_a () : array f64 = ;[ 2446f64; 2416f64; 2446f64; 2424f64; 2413f64; 2497f64 ]
+
+:= p1_20_b () : array f64 = ;[ 2533f64; 2827f64; 2693f64; 2486f64; 2508f64; 2495f64 ]
+
+:= p1_20 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V17.aa"; ms = append (p1_20_a ()) (p1_20_b ()) }
+
+:= p1_21_a () : array f64 = ;[ 2629f64; 2609f64; 2613f64; 2660f64; 2594f64; 2654f64 ]
+
+:= p1_21_b () : array f64 = ;[ 2862f64; 2865f64; 2907f64; 2718f64; 2754f64; 2676f64 ]
+
+:= p1_21 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "RUNFASTW"; ms = append (p1_21_a ()) (p1_21_b ()) }
+
+:= p1_22_a () : array f64 = ;[ 2610f64; 2610f64; 2710f64; 2627f64; 2601f64; 2598f64 ]
+
+:= p1_22_b () : array f64 = ;[ 2854f64; 2904f64; 2881f64; 2659f64; 2703f64; 2690f64 ]
+
+:= p1_22 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p1_22_a ()) (p1_22_b ()) }
+
+:= p1_23_a () : array f64 = ;[ 2731f64; 2775f64; 2734f64; 2718f64; 2736f64; 2747f64 ]
+
+:= p1_23_b () : array f64 = ;[ 2786f64; 3067f64; 2920f64; 2864f64; 2908f64; 2911f64 ]
+
+:= p1_23 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "MOJO"; ms = append (p1_23_a ()) (p1_23_b ()) }
+
+:= p1_24_a () : array f64 = ;[ 2728f64; 2799f64; 2728f64; 2733f64; 2729f64; 2779f64 ]
+
+:= p1_24_b () : array f64 = ;[ 2850f64; 3099f64; 2928f64; 2892f64; 2910f64; 2903f64 ]
+
+:= p1_24 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "MOJO.aa"; ms = append (p1_24_a ()) (p1_24_b ()) }
+
+:= p1_25_a () : array f64 = ;[ 854f64; 785f64; 820f64; 857f64; 790f64; 848f64 ]
+
+:= p1_25_b () : array f64 = ;[ 806f64; 788f64; 798f64; 798f64; 802f64; 765f64 ]
+
+:= p1_25 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V15C"; ms = append (p1_25_a ()) (p1_25_b ()) }
+
+:= p1_26_a () : array f64 = ;[ 1085f64; 787f64; 791f64; 788f64; 776f64; 779f64 ]
+
+:= p1_26_b () : array f64 = ;[ 785f64; 792f64; 798f64; 778f64; 802f64; 751f64 ]
+
+:= p1_26 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V15C.aa"; ms = append (p1_26_a ()) (p1_26_b ()) }
+
+:= p1_27_a () : array f64 = ;[ 775f64; 768f64; 778f64; 782f64; 759f64; 804f64 ]
+
+:= p1_27_b () : array f64 = ;[ 932f64; 763f64; 759f64; 787f64; 756f64; 745f64 ]
+
+:= p1_27 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V17"; ms = append (p1_27_a ()) (p1_27_b ()) }
+
+:= p1_28_a () : array f64 = ;[ 752f64; 770f64; 785f64; 754f64; 799f64; 748f64 ]
+
+:= p1_28_b () : array f64 = ;[ 767f64; 772f64; 943f64; 806f64; 769f64; 797f64 ]
+
+:= p1_28 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V17.aa"; ms = append (p1_28_a ()) (p1_28_b ()) }
+
+:= p1_29_a () : array f64 = ;[ 815f64; 801f64; 804f64; 791f64; 800f64; 786f64 ]
+
+:= p1_29_b () : array f64 = ;[ 808f64; 795f64; 780f64; 783f64; 784f64; 758f64 ]
+
+:= p1_29 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "RUNOMPW"; ms = append (p1_29_a ()) (p1_29_b ()) }
+
+:= p1_30_a () : array f64 = ;[ 795f64; 812f64; 804f64; 809f64; 779f64; 786f64 ]
+
+:= p1_30_b () : array f64 = ;[ 799f64; 778f64; 811f64; 863f64; 797f64; 764f64 ]
+
+:= p1_30 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p1_30_a ()) (p1_30_b ()) }
+
+:= p1_31_a () : array f64 = ;[ 1129f64; 1077f64; 1071f64; 1010f64; 1060f64; 1110f64 ]
+
+:= p1_31_b () : array f64 = ;[ 1053f64; 1111f64; 1114f64; 1109f64; 1060f64; 1037f64 ]
+
+:= p1_31 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "MOJO"; ms = append (p1_31_a ()) (p1_31_b ()) }
+
+:= p1_32_a () : array f64 = ;[ 1029f64; 1126f64; 1164f64; 1103f64; 1171f64; 1113f64 ]
+
+:= p1_32_b () : array f64 = ;[ 1092f64; 1078f64; 1070f64; 1023f64; 1132f64; 1100f64 ]
+
+:= p1_32 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "MOJO.aa"; ms = append (p1_32_a ()) (p1_32_b ()) }
+
+:= pod_1_part_1 () : list acceptance::series =
+    [ p1_1 (); p1_2 (); p1_3 (); p1_4 (); p1_5 (); p1_6 (); p1_7 (); p1_8 (); p1_9 (); p1_10 () ]
+
+:= pod_1_part_2 () : list acceptance::series =
+    [ p1_11 (); p1_12 (); p1_13 (); p1_14 (); p1_15 (); p1_16 (); p1_17 (); p1_18 (); p1_19 (); p1_20 () ]
+
+:= pod_1_part_3 () : list acceptance::series =
+    [ p1_21 (); p1_22 (); p1_23 (); p1_24 (); p1_25 (); p1_26 (); p1_27 (); p1_28 (); p1_29 (); p1_30 () ]
+
+:= pod_1_part_4 () : list acceptance::series = [ p1_31 (); p1_32 () ]
+
+:= pod_1 () : list acceptance::series =
+    listm::concat [ pod_1_part_1 (); pod_1_part_2 (); pod_1_part_3 (); pod_1_part_4 () ]
+
+:= roof_1_1 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "1"
+        bytes = 60816028f64
+        bandwidth_gbps = 14.33f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_1_2 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "4"
+        bytes = 60816028f64
+        bandwidth_gbps = 47.53f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_1_3 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "1"
+        bytes = 167020572f64
+        bandwidth_gbps = 12.58f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_1_4 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "4"
+        bytes = 167020572f64
+        bandwidth_gbps = 47.43f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roofs_1 () : list acceptance::roof = [ roof_1_1 (); roof_1_2 (); roof_1_3 (); roof_1_4 () ]
+
+:= p2_1_a () : array f64 = ;[ 966f64; 1267f64; 1258f64; 1143f64; 1065f64; 998f64 ]
+
+:= p2_1_b () : array f64 = ;[ 1106f64; 1097f64; 1016f64; 1029f64; 1127f64; 1114f64 ]
+
+:= p2_1 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V15C"; ms = append (p2_1_a ()) (p2_1_b ()) }
+
+:= p2_2_a () : array f64 = ;[ 969f64; 1133f64; 1288f64; 1258f64; 1028f64; 981f64 ]
+
+:= p2_2_b () : array f64 = ;[ 1118f64; 1064f64; 1024f64; 1021f64; 1149f64; 1125f64 ]
+
+:= p2_2 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V15C.aa"; ms = append (p2_2_a ()) (p2_2_b ()) }
+
+:= p2_3_a () : array f64 = ;[ 922f64; 1117f64; 1216f64; 1159f64; 1121f64; 951f64 ]
+
+:= p2_3_b () : array f64 = ;[ 965f64; 968f64; 961f64; 942f64; 954f64; 1038f64 ]
+
+:= p2_3 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V17"; ms = append (p2_3_a ()) (p2_3_b ()) }
+
+:= p2_4_a () : array f64 = ;[ 927f64; 1068f64; 1201f64; 1141f64; 1122f64; 955f64 ]
+
+:= p2_4_b () : array f64 = ;[ 959f64; 951f64; 960f64; 942f64; 947f64; 998f64 ]
+
+:= p2_4 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V17.aa"; ms = append (p2_4_a ()) (p2_4_b ()) }
+
+:= p2_5_a () : array f64 = ;[ 1310f64; 1554f64; 1610f64; 1528f64; 1478f64; 1395f64 ]
+
+:= p2_5_b () : array f64 = ;[ 1383f64; 1308f64; 1299f64; 1277f64; 1295f64; 1340f64 ]
+
+:= p2_5 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "RUNFASTW"; ms = append (p2_5_a ()) (p2_5_b ()) }
+
+:= p2_6_a () : array f64 = ;[ 1455f64; 1569f64; 1586f64; 1569f64; 1486f64; 1476f64 ]
+
+:= p2_6_b () : array f64 = ;[ 1342f64; 1332f64; 1297f64; 1303f64; 1293f64; 1319f64 ]
+
+:= p2_6 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p2_6_a ()) (p2_6_b ()) }
+
+:= p2_7_a () : array f64 = ;[ 1142f64; 1213f64; 1291f64; 1330f64; 1232f64; 1317f64 ]
+
+:= p2_7_b () : array f64 = ;[ 1193f64; 1108f64; 1077f64; 1082f64; 1124f64; 1209f64 ]
+
+:= p2_7 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "MOJO"; ms = append (p2_7_a ()) (p2_7_b ()) }
+
+:= p2_8_a () : array f64 = ;[ 1201f64; 1229f64; 1449f64; 1227f64; 1288f64; 1140f64 ]
+
+:= p2_8_b () : array f64 = ;[ 1117f64; 1105f64; 1079f64; 1080f64; 1203f64; 1222f64 ]
+
+:= p2_8 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "MOJO.aa"; ms = append (p2_8_a ()) (p2_8_b ()) }
+
+:= p2_9_a () : array f64 = ;[ 417f64; 329f64; 338f64; 334f64; 537f64; 387f64 ]
+
+:= p2_9_b () : array f64 = ;[ 367f64; 436f64; 359f64; 323f64; 371f64; 379f64 ]
+
+:= p2_9 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V15C"; ms = append (p2_9_a ()) (p2_9_b ()) }
+
+:= p2_10_a () : array f64 = ;[ 371f64; 466f64; 349f64; 455f64; 380f64; 352f64 ]
+
+:= p2_10_b () : array f64 = ;[ 364f64; 382f64; 332f64; 338f64; 368f64; 322f64 ]
+
+:= p2_10 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V15C.aa"; ms = append (p2_10_a ()) (p2_10_b ()) }
+
+:= p2_11_a () : array f64 = ;[ 332f64; 365f64; 314f64; 324f64; 321f64; 310f64 ]
+
+:= p2_11_b () : array f64 = ;[ 299f64; 305f64; 431f64; 305f64; 298f64; 296f64 ]
+
+:= p2_11 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V17"; ms = append (p2_11_a ()) (p2_11_b ()) }
+
+:= p2_12_a () : array f64 = ;[ 463f64; 442f64; 440f64; 307f64; 325f64; 313f64 ]
+
+:= p2_12_b () : array f64 = ;[ 346f64; 323f64; 529f64; 306f64; 323f64; 388f64 ]
+
+:= p2_12 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V17.aa"; ms = append (p2_12_a ()) (p2_12_b ()) }
+
+:= p2_13_a () : array f64 = ;[ 909f64; 628f64; 449f64; 425f64; 444f64; 405f64 ]
+
+:= p2_13_b () : array f64 = ;[ 404f64; 410f64; 490f64; 422f64; 566f64; 465f64 ]
+
+:= p2_13 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "RUNOMPW"; ms = append (p2_13_a ()) (p2_13_b ()) }
+
+:= p2_14_a () : array f64 = ;[ 605f64; 385f64; 424f64; 445f64; 423f64; 461f64 ]
+
+:= p2_14_b () : array f64 = ;[ 413f64; 413f64; 422f64; 430f64; 632f64; 469f64 ]
+
+:= p2_14 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p2_14_a ()) (p2_14_b ()) }
+
+:= p2_15_a () : array f64 = ;[ 575f64; 497f64; 517f64; 593f64; 561f64; 540f64 ]
+
+:= p2_15_b () : array f64 = ;[ 524f64; 500f64; 515f64; 554f64; 585f64; 560f64 ]
+
+:= p2_15 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "MOJO"; ms = append (p2_15_a ()) (p2_15_b ()) }
+
+:= p2_16_a () : array f64 = ;[ 645f64; 567f64; 531f64; 557f64; 580f64; 511f64 ]
+
+:= p2_16_b () : array f64 = ;[ 559f64; 528f64; 594f64; 608f64; 541f64; 635f64 ]
+
+:= p2_16 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "MOJO.aa"; ms = append (p2_16_a ()) (p2_16_b ()) }
+
+:= p2_17_a () : array f64 = ;[ 3126f64; 2845f64; 2813f64; 3159f64; 2764f64; 2819f64 ]
+
+:= p2_17_b () : array f64 = ;[ 2775f64; 3123f64; 2812f64; 2798f64; 3200f64; 2884f64 ]
+
+:= p2_17 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V15C"; ms = append (p2_17_a ()) (p2_17_b ()) }
+
+:= p2_18_a () : array f64 = ;[ 3100f64; 2854f64; 2916f64; 3162f64; 2897f64; 2855f64 ]
+
+:= p2_18_b () : array f64 = ;[ 2813f64; 3191f64; 2920f64; 2872f64; 3088f64; 2868f64 ]
+
+:= p2_18 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V15C.aa"; ms = append (p2_18_a ()) (p2_18_b ()) }
+
+:= p2_19_a () : array f64 = ;[ 3072f64; 2690f64; 2648f64; 3143f64; 2738f64; 2710f64 ]
+
+:= p2_19_b () : array f64 = ;[ 2733f64; 3073f64; 2642f64; 2751f64; 2707f64; 2661f64 ]
+
+:= p2_19 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V17"; ms = append (p2_19_a ()) (p2_19_b ()) }
+
+:= p2_20_a () : array f64 = ;[ 3088f64; 2717f64; 2724f64; 2632f64; 2783f64; 2916f64 ]
+
+:= p2_20_b () : array f64 = ;[ 2682f64; 3080f64; 2681f64; 2648f64; 2727f64; 3247f64 ]
+
+:= p2_20 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V17.aa"; ms = append (p2_20_a ()) (p2_20_b ()) }
+
+:= p2_21_a () : array f64 = ;[ 3079f64; 2917f64; 2801f64; 2868f64; 3213f64; 3048f64 ]
+
+:= p2_21_b () : array f64 = ;[ 2944f64; 3216f64; 2747f64; 2757f64; 2966f64; 2992f64 ]
+
+:= p2_21 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "RUNFASTW"; ms = append (p2_21_a ()) (p2_21_b ()) }
+
+:= p2_22_a () : array f64 = ;[ 3055f64; 2857f64; 2797f64; 2917f64; 3109f64; 2761f64 ]
+
+:= p2_22_b () : array f64 = ;[ 3005f64; 2894f64; 2752f64; 2778f64; 3133f64; 2886f64 ]
+
+:= p2_22 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p2_22_a ()) (p2_22_b ()) }
+
+:= p2_23_a () : array f64 = ;[ 2967f64; 2978f64; 3070f64; 3332f64; 3113f64; 3182f64 ]
+
+:= p2_23_b () : array f64 = ;[ 3312f64; 2914f64; 2954f64; 3009f64; 3350f64; 3223f64 ]
+
+:= p2_23 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "MOJO"; ms = append (p2_23_a ()) (p2_23_b ()) }
+
+:= p2_24_a () : array f64 = ;[ 2946f64; 2989f64; 2998f64; 3337f64; 3101f64; 2960f64 ]
+
+:= p2_24_b () : array f64 = ;[ 3152f64; 3195f64; 3015f64; 2954f64; 3348f64; 3088f64 ]
+
+:= p2_24 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "MOJO.aa"; ms = append (p2_24_a ()) (p2_24_b ()) }
+
+:= p2_25_a () : array f64 = ;[ 1219f64; 861f64; 855f64; 894f64; 1225f64; 1196f64 ]
+
+:= p2_25_b () : array f64 = ;[ 972f64; 806f64; 818f64; 840f64; 837f64; 810f64 ]
+
+:= p2_25 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V15C"; ms = append (p2_25_a ()) (p2_25_b ()) }
+
+:= p2_26_a () : array f64 = ;[ 1099f64; 858f64; 839f64; 856f64; 979f64; 1030f64 ]
+
+:= p2_26_b () : array f64 = ;[ 1046f64; 773f64; 795f64; 824f64; 840f64; 819f64 ]
+
+:= p2_26 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V15C.aa"; ms = append (p2_26_a ()) (p2_26_b ()) }
+
+:= p2_27_a () : array f64 = ;[ 841f64; 857f64; 799f64; 805f64; 1231f64; 950f64 ]
+
+:= p2_27_b () : array f64 = ;[ 1084f64; 952f64; 857f64; 792f64; 794f64; 778f64 ]
+
+:= p2_27 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V17"; ms = append (p2_27_a ()) (p2_27_b ()) }
+
+:= p2_28_a () : array f64 = ;[ 787f64; 819f64; 911f64; 819f64; 851f64; 1157f64 ]
+
+:= p2_28_b () : array f64 = ;[ 820f64; 761f64; 750f64; 807f64; 787f64; 794f64 ]
+
+:= p2_28 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V17.aa"; ms = append (p2_28_a ()) (p2_28_b ()) }
+
+:= p2_29_a () : array f64 = ;[ 825f64; 816f64; 867f64; 883f64; 1145f64; 995f64 ]
+
+:= p2_29_b () : array f64 = ;[ 862f64; 801f64; 843f64; 809f64; 825f64; 848f64 ]
+
+:= p2_29 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "RUNOMPW"; ms = append (p2_29_a ()) (p2_29_b ()) }
+
+:= p2_30_a () : array f64 = ;[ 862f64; 990f64; 801f64; 853f64; 1101f64; 896f64 ]
+
+:= p2_30_b () : array f64 = ;[ 888f64; 847f64; 856f64; 845f64; 969f64; 830f64 ]
+
+:= p2_30 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p2_30_a ()) (p2_30_b ()) }
+
+:= p2_31_a () : array f64 = ;[ 1162f64; 1134f64; 1139f64; 1163f64; 1627f64; 1338f64 ]
+
+:= p2_31_b () : array f64 = ;[ 1454f64; 1056f64; 1048f64; 1172f64; 1128f64; 1033f64 ]
+
+:= p2_31 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "MOJO"; ms = append (p2_31_a ()) (p2_31_b ()) }
+
+:= p2_32_a () : array f64 = ;[ 1114f64; 1236f64; 1120f64; 1144f64; 1624f64; 1443f64 ]
+
+:= p2_32_b () : array f64 = ;[ 1458f64; 1259f64; 1136f64; 1098f64; 1063f64; 1104f64 ]
+
+:= p2_32 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "MOJO.aa"; ms = append (p2_32_a ()) (p2_32_b ()) }
+
+:= pod_2_part_1 () : list acceptance::series =
+    [ p2_1 (); p2_2 (); p2_3 (); p2_4 (); p2_5 (); p2_6 (); p2_7 (); p2_8 (); p2_9 (); p2_10 () ]
+
+:= pod_2_part_2 () : list acceptance::series =
+    [ p2_11 (); p2_12 (); p2_13 (); p2_14 (); p2_15 (); p2_16 (); p2_17 (); p2_18 (); p2_19 (); p2_20 () ]
+
+:= pod_2_part_3 () : list acceptance::series =
+    [ p2_21 (); p2_22 (); p2_23 (); p2_24 (); p2_25 (); p2_26 (); p2_27 (); p2_28 (); p2_29 (); p2_30 () ]
+
+:= pod_2_part_4 () : list acceptance::series = [ p2_31 (); p2_32 () ]
+
+:= pod_2 () : list acceptance::series =
+    listm::concat [ pod_2_part_1 (); pod_2_part_2 (); pod_2_part_3 (); pod_2_part_4 () ]
+
+:= roof_2_1 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "1"
+        bytes = 60816028f64
+        bandwidth_gbps = 13.88f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_2_2 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "4"
+        bytes = 60816028f64
+        bandwidth_gbps = 54.54f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_2_3 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "1"
+        bytes = 167020572f64
+        bandwidth_gbps = 12.58f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_2_4 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "4"
+        bytes = 167020572f64
+        bandwidth_gbps = 44.53f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roofs_2 () : list acceptance::roof = [ roof_2_1 (); roof_2_2 (); roof_2_3 (); roof_2_4 () ]
+
+:= p3_1_a () : array f64 = ;[ 874f64; 871f64; 882f64; 881f64; 876f64; 872f64 ]
+
+:= p3_1_b () : array f64 = ;[ 879f64; 875f64; 877f64; 876f64; 888f64; 879f64 ]
+
+:= p3_1 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V15C"; ms = append (p3_1_a ()) (p3_1_b ()) }
+
+:= p3_2_a () : array f64 = ;[ 875f64; 884f64; 879f64; 878f64; 878f64; 883f64 ]
+
+:= p3_2_b () : array f64 = ;[ 873f64; 880f64; 878f64; 884f64; 903f64; 874f64 ]
+
+:= p3_2 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V15C.aa"; ms = append (p3_2_a ()) (p3_2_b ()) }
+
+:= p3_3_a () : array f64 = ;[ 875f64; 875f64; 878f64; 880f64; 876f64; 879f64 ]
+
+:= p3_3_b () : array f64 = ;[ 879f64; 877f64; 880f64; 876f64; 891f64; 877f64 ]
+
+:= p3_3 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V17"; ms = append (p3_3_a ()) (p3_3_b ()) }
+
+:= p3_4_a () : array f64 = ;[ 876f64; 877f64; 875f64; 877f64; 876f64; 871f64 ]
+
+:= p3_4_b () : array f64 = ;[ 879f64; 879f64; 878f64; 875f64; 903f64; 881f64 ]
+
+:= p3_4 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "V17.aa"; ms = append (p3_4_a ()) (p3_4_b ()) }
+
+:= p3_5_a () : array f64 = ;[ 1074f64; 1081f64; 1075f64; 1075f64; 1078f64; 1088f64 ]
+
+:= p3_5_b () : array f64 = ;[ 1086f64; 1078f64; 1097f64; 1109f64; 1132f64; 1113f64 ]
+
+:= p3_5 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "RUNFASTW"; ms = append (p3_5_a ()) (p3_5_b ()) }
+
+:= p3_6_a () : array f64 = ;[ 1066f64; 1074f64; 1067f64; 1069f64; 1063f64; 1080f64 ]
+
+:= p3_6_b () : array f64 = ;[ 1057f64; 1067f64; 1107f64; 1099f64; 1091f64; 1100f64 ]
+
+:= p3_6 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p3_6_a ()) (p3_6_b ()) }
+
+:= p3_7_a () : array f64 = ;[ 943f64; 934f64; 935f64; 937f64; 936f64; 936f64 ]
+
+:= p3_7_b () : array f64 = ;[ 942f64; 947f64; 937f64; 940f64; 938f64; 941f64 ]
+
+:= p3_7 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "MOJO"; ms = append (p3_7_a ()) (p3_7_b ()) }
+
+:= p3_8_a () : array f64 = ;[ 928f64; 929f64; 933f64; 933f64; 930f64; 939f64 ]
+
+:= p3_8_b () : array f64 = ;[ 930f64; 946f64; 937f64; 931f64; 969f64; 938f64 ]
+
+:= p3_8 () : acceptance::series =
+    { model = "s15M"; threads = "1"; arm = "MOJO.aa"; ms = append (p3_8_a ()) (p3_8_b ()) }
+
+:= p3_9_a () : array f64 = ;[ 326f64; 306f64; 307f64; 305f64; 296f64; 304f64 ]
+
+:= p3_9_b () : array f64 = ;[ 315f64; 296f64; 300f64; 345f64; 401f64; 344f64 ]
+
+:= p3_9 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V15C"; ms = append (p3_9_a ()) (p3_9_b ()) }
+
+:= p3_10_a () : array f64 = ;[ 313f64; 305f64; 304f64; 295f64; 307f64; 308f64 ]
+
+:= p3_10_b () : array f64 = ;[ 298f64; 306f64; 294f64; 408f64; 326f64; 348f64 ]
+
+:= p3_10 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V15C.aa"; ms = append (p3_10_a ()) (p3_10_b ()) }
+
+:= p3_11_a () : array f64 = ;[ 288f64; 293f64; 294f64; 287f64; 292f64; 288f64 ]
+
+:= p3_11_b () : array f64 = ;[ 294f64; 296f64; 298f64; 305f64; 347f64; 354f64 ]
+
+:= p3_11 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V17"; ms = append (p3_11_a ()) (p3_11_b ()) }
+
+:= p3_12_a () : array f64 = ;[ 291f64; 294f64; 296f64; 289f64; 291f64; 292f64 ]
+
+:= p3_12_b () : array f64 = ;[ 293f64; 295f64; 327f64; 316f64; 350f64; 337f64 ]
+
+:= p3_12 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "V17.aa"; ms = append (p3_12_a ()) (p3_12_b ()) }
+
+:= p3_13_a () : array f64 = ;[ 341f64; 343f64; 347f64; 340f64; 339f64; 347f64 ]
+
+:= p3_13_b () : array f64 = ;[ 341f64; 346f64; 438f64; 412f64; 532f64; 484f64 ]
+
+:= p3_13 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "RUNOMPW"; ms = append (p3_13_a ()) (p3_13_b ()) }
+
+:= p3_14_a () : array f64 = ;[ 350f64; 341f64; 342f64; 339f64; 337f64; 350f64 ]
+
+:= p3_14_b () : array f64 = ;[ 343f64; 346f64; 429f64; 474f64; 621f64; 466f64 ]
+
+:= p3_14 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p3_14_a ()) (p3_14_b ()) }
+
+:= p3_15_a () : array f64 = ;[ 480f64; 517f64; 463f64; 492f64; 544f64; 562f64 ]
+
+:= p3_15_b () : array f64 = ;[ 470f64; 455f64; 601f64; 659f64; 563f64; 500f64 ]
+
+:= p3_15 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "MOJO"; ms = append (p3_15_a ()) (p3_15_b ()) }
+
+:= p3_16_a () : array f64 = ;[ 520f64; 479f64; 443f64; 484f64; 490f64; 507f64 ]
+
+:= p3_16_b () : array f64 = ;[ 519f64; 467f64; 802f64; 613f64; 549f64; 556f64 ]
+
+:= p3_16 () : acceptance::series =
+    { model = "s15M"; threads = "4"; arm = "MOJO.aa"; ms = append (p3_16_a ()) (p3_16_b ()) }
+
+:= p3_17_a () : array f64 = ;[ 2612f64; 2580f64; 2566f64; 2542f64; 2565f64; 2577f64 ]
+
+:= p3_17_b () : array f64 = ;[ 2571f64; 2545f64; 2548f64; 2579f64; 2544f64; 2549f64 ]
+
+:= p3_17 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V15C"; ms = append (p3_17_a ()) (p3_17_b ()) }
+
+:= p3_18_a () : array f64 = ;[ 2621f64; 2583f64; 2576f64; 2538f64; 2582f64; 2565f64 ]
+
+:= p3_18_b () : array f64 = ;[ 2556f64; 2531f64; 2540f64; 2569f64; 2534f64; 2535f64 ]
+
+:= p3_18 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V15C.aa"; ms = append (p3_18_a ()) (p3_18_b ()) }
+
+:= p3_19_a () : array f64 = ;[ 2497f64; 2414f64; 2363f64; 2350f64; 2427f64; 2374f64 ]
+
+:= p3_19_b () : array f64 = ;[ 2348f64; 2347f64; 2392f64; 2377f64; 2351f64; 2348f64 ]
+
+:= p3_19 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V17"; ms = append (p3_19_a ()) (p3_19_b ()) }
+
+:= p3_20_a () : array f64 = ;[ 2441f64; 2369f64; 2372f64; 2358f64; 2407f64; 2375f64 ]
+
+:= p3_20_b () : array f64 = ;[ 2351f64; 2347f64; 2374f64; 2375f64; 2348f64; 2348f64 ]
+
+:= p3_20 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "V17.aa"; ms = append (p3_20_a ()) (p3_20_b ()) }
+
+:= p3_21_a () : array f64 = ;[ 2628f64; 2601f64; 2558f64; 2541f64; 2530f64; 2555f64 ]
+
+:= p3_21_b () : array f64 = ;[ 2532f64; 2530f64; 2559f64; 2558f64; 2536f64; 2528f64 ]
+
+:= p3_21 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "RUNFASTW"; ms = append (p3_21_a ()) (p3_21_b ()) }
+
+:= p3_22_a () : array f64 = ;[ 2594f64; 2577f64; 2543f64; 2526f64; 2521f64; 2562f64 ]
+
+:= p3_22_b () : array f64 = ;[ 2529f64; 2525f64; 2547f64; 2541f64; 2531f64; 2534f64 ]
+
+:= p3_22 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p3_22_a ()) (p3_22_b ()) }
+
+:= p3_23_a () : array f64 = ;[ 2672f64; 2537f64; 2506f64; 2522f64; 2588f64; 2643f64 ]
+
+:= p3_23_b () : array f64 = ;[ 2605f64; 2580f64; 2622f64; 2608f64; 2576f64; 2574f64 ]
+
+:= p3_23 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "MOJO"; ms = append (p3_23_a ()) (p3_23_b ()) }
+
+:= p3_24_a () : array f64 = ;[ 2568f64; 2540f64; 2540f64; 2528f64; 2585f64; 2649f64 ]
+
+:= p3_24_b () : array f64 = ;[ 2613f64; 2578f64; 2615f64; 2593f64; 2573f64; 2572f64 ]
+
+:= p3_24 () : acceptance::series =
+    { model = "s42M"; threads = "1"; arm = "MOJO.aa"; ms = append (p3_24_a ()) (p3_24_b ()) }
+
+:= p3_25_a () : array f64 = ;[ 743f64; 737f64; 735f64; 736f64; 736f64; 738f64 ]
+
+:= p3_25_b () : array f64 = ;[ 738f64; 739f64; 738f64; 771f64; 735f64; 741f64 ]
+
+:= p3_25 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V15C"; ms = append (p3_25_a ()) (p3_25_b ()) }
+
+:= p3_26_a () : array f64 = ;[ 745f64; 743f64; 734f64; 738f64; 733f64; 735f64 ]
+
+:= p3_26_b () : array f64 = ;[ 736f64; 737f64; 736f64; 739f64; 737f64; 734f64 ]
+
+:= p3_26 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V15C.aa"; ms = append (p3_26_a ()) (p3_26_b ()) }
+
+:= p3_27_a () : array f64 = ;[ 722f64; 725f64; 713f64; 735f64; 723f64; 720f64 ]
+
+:= p3_27_b () : array f64 = ;[ 719f64; 711f64; 723f64; 727f64; 731f64; 723f64 ]
+
+:= p3_27 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V17"; ms = append (p3_27_a ()) (p3_27_b ()) }
+
+:= p3_28_a () : array f64 = ;[ 721f64; 715f64; 728f64; 722f64; 714f64; 727f64 ]
+
+:= p3_28_b () : array f64 = ;[ 716f64; 712f64; 721f64; 720f64; 708f64; 709f64 ]
+
+:= p3_28 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "V17.aa"; ms = append (p3_28_a ()) (p3_28_b ()) }
+
+:= p3_29_a () : array f64 = ;[ 735f64; 738f64; 736f64; 734f64; 735f64; 733f64 ]
+
+:= p3_29_b () : array f64 = ;[ 741f64; 737f64; 739f64; 738f64; 740f64; 733f64 ]
+
+:= p3_29 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "RUNOMPW"; ms = append (p3_29_a ()) (p3_29_b ()) }
+
+:= p3_30_a () : array f64 = ;[ 735f64; 736f64; 736f64; 737f64; 739f64; 744f64 ]
+
+:= p3_30_b () : array f64 = ;[ 734f64; 739f64; 743f64; 743f64; 732f64; 731f64 ]
+
+:= p3_30 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p3_30_a ()) (p3_30_b ()) }
+
+:= p3_31_a () : array f64 = ;[ 974f64; 921f64; 922f64; 969f64; 925f64; 953f64 ]
+
+:= p3_31_b () : array f64 = ;[ 921f64; 981f64; 902f64; 937f64; 925f64; 950f64 ]
+
+:= p3_31 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "MOJO"; ms = append (p3_31_a ()) (p3_31_b ()) }
+
+:= p3_32_a () : array f64 = ;[ 926f64; 935f64; 934f64; 976f64; 914f64; 981f64 ]
+
+:= p3_32_b () : array f64 = ;[ 918f64; 968f64; 898f64; 932f64; 918f64; 914f64 ]
+
+:= p3_32 () : acceptance::series =
+    { model = "s42M"; threads = "4"; arm = "MOJO.aa"; ms = append (p3_32_a ()) (p3_32_b ()) }
+
+:= pod_3_part_1 () : list acceptance::series =
+    [ p3_1 (); p3_2 (); p3_3 (); p3_4 (); p3_5 (); p3_6 (); p3_7 (); p3_8 (); p3_9 (); p3_10 () ]
+
+:= pod_3_part_2 () : list acceptance::series =
+    [ p3_11 (); p3_12 (); p3_13 (); p3_14 (); p3_15 (); p3_16 (); p3_17 (); p3_18 (); p3_19 (); p3_20 () ]
+
+:= pod_3_part_3 () : list acceptance::series =
+    [ p3_21 (); p3_22 (); p3_23 (); p3_24 (); p3_25 (); p3_26 (); p3_27 (); p3_28 (); p3_29 (); p3_30 () ]
+
+:= pod_3_part_4 () : list acceptance::series = [ p3_31 (); p3_32 () ]
+
+:= pod_3 () : list acceptance::series =
+    listm::concat [ pod_3_part_1 (); pod_3_part_2 (); pod_3_part_3 (); pod_3_part_4 () ]
+
+:= roof_3_1 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "1"
+        bytes = 60816028f64
+        bandwidth_gbps = 14.21f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_3_2 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "4"
+        bytes = 60816028f64
+        bandwidth_gbps = 51.72f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_3_3 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "1"
+        bytes = 167020572f64
+        bandwidth_gbps = 13.85f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_3_4 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "4"
+        bytes = 167020572f64
+        bandwidth_gbps = 44.70f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roofs_3 () : list acceptance::roof = [ roof_3_1 (); roof_3_2 (); roof_3_3 (); roof_3_4 () ]
+
+:= p4_1_a () : array f64 = ;[ 7271f64; 7316f64; 7956f64; 7654f64; 7294f64; 7309f64 ]
+
+:= p4_1_b () : array f64 = ;[ 7391f64; 7301f64; 7246f64; 7300f64; 7298f64; 7289f64 ]
+
+:= p4_1 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "V17"; ms = append (p4_1_a ()) (p4_1_b ()) }
+
+:= p4_2_a () : array f64 = ;[ 7272f64; 7963f64; 8215f64; 7349f64; 7270f64; 7355f64 ]
+
+:= p4_2_b () : array f64 = ;[ 7539f64; 8183f64; 7285f64; 7304f64; 7305f64; 7240f64 ]
+
+:= p4_2 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "V17.aa"; ms = append (p4_2_a ()) (p4_2_b ()) }
+
+:= p4_3_a () : array f64 = ;[ 10911f64; 10725f64; 10689f64; 10657f64; 11115f64; 10712f64 ]
+
+:= p4_3_b () : array f64 = ;[ 10872f64; 10624f64; 11033f64; 11033f64; 10987f64; 11025f64 ]
+
+:= p4_3 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "RUNFASTW"; ms = append (p4_3_a ()) (p4_3_b ()) }
+
+:= p4_4_a () : array f64 = ;[ 10833f64; 10617f64; 10677f64; 11173f64; 10772f64; 10844f64 ]
+
+:= p4_4_b () : array f64 = ;[ 11619f64; 10634f64; 11124f64; 11032f64; 11062f64; 10918f64 ]
+
+:= p4_4 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p4_4_a ()) (p4_4_b ()) }
+
+:= p4_5_a () : array f64 = ;[ 8438f64; 8549f64; 8350f64; 8764f64; 9302f64; 8602f64 ]
+
+:= p4_5_b () : array f64 = ;[ 9163f64; 8540f64; 8355f64; 8413f64; 8266f64; 8348f64 ]
+
+:= p4_5 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "MOJO"; ms = append (p4_5_a ()) (p4_5_b ()) }
+
+:= p4_6_a () : array f64 = ;[ 8375f64; 8605f64; 8413f64; 9154f64; 8423f64; 8332f64 ]
+
+:= p4_6_b () : array f64 = ;[ 9408f64; 8478f64; 8352f64; 8355f64; 8287f64; 8326f64 ]
+
+:= p4_6 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "MOJO.aa"; ms = append (p4_6_a ()) (p4_6_b ()) }
+
+:= p4_7_a () : array f64 = ;[ 2320f64; 2150f64; 2134f64; 2136f64; 2220f64; 2278f64 ]
+
+:= p4_7_b () : array f64 = ;[ 2294f64; 2301f64; 2305f64; 2277f64; 2257f64; 2134f64 ]
+
+:= p4_7 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "V17"; ms = append (p4_7_a ()) (p4_7_b ()) }
+
+:= p4_8_a () : array f64 = ;[ 2264f64; 2097f64; 2131f64; 2255f64; 2166f64; 2131f64 ]
+
+:= p4_8_b () : array f64 = ;[ 2141f64; 2110f64; 2144f64; 2164f64; 2171f64; 2282f64 ]
+
+:= p4_8 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "V17.aa"; ms = append (p4_8_a ()) (p4_8_b ()) }
+
+:= p4_9_a () : array f64 = ;[ 3723f64; 3081f64; 3056f64; 3255f64; 3230f64; 3200f64 ]
+
+:= p4_9_b () : array f64 = ;[ 3205f64; 3191f64; 3075f64; 3483f64; 3260f64; 3131f64 ]
+
+:= p4_9 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "RUNOMPW"; ms = append (p4_9_a ()) (p4_9_b ()) }
+
+:= p4_10_a () : array f64 = ;[ 3692f64; 3069f64; 3060f64; 3057f64; 3075f64; 3219f64 ]
+
+:= p4_10_b () : array f64 = ;[ 3194f64; 3223f64; 3245f64; 3321f64; 3238f64; 3135f64 ]
+
+:= p4_10 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p4_10_a ()) (p4_10_b ()) }
+
+:= p4_11_a () : array f64 = ;[ 3035f64; 2543f64; 2595f64; 2584f64; 2709f64; 2703f64 ]
+
+:= p4_11_b () : array f64 = ;[ 2701f64; 2712f64; 2740f64; 2682f64; 2784f64; 2756f64 ]
+
+:= p4_11 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "MOJO"; ms = append (p4_11_a ()) (p4_11_b ()) }
+
+:= p4_12_a () : array f64 = ;[ 2733f64; 2598f64; 2577f64; 2590f64; 2856f64; 2706f64 ]
+
+:= p4_12_b () : array f64 = ;[ 2889f64; 2728f64; 2696f64; 2588f64; 2577f64; 2839f64 ]
+
+:= p4_12 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "MOJO.aa"; ms = append (p4_12_a ()) (p4_12_b ()) }
+
+:= pod_4_part_1 () : list acceptance::series =
+    [ p4_1 (); p4_2 (); p4_3 (); p4_4 (); p4_5 (); p4_6 (); p4_7 (); p4_8 (); p4_9 (); p4_10 () ]
+
+:= pod_4_part_2 () : list acceptance::series = [ p4_11 (); p4_12 () ]
+
+:= pod_4 () : list acceptance::series = listm::concat [ pod_4_part_1 (); pod_4_part_2 () ]
+
+:= roof_4_1 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "1"
+        bytes = 438381596f64
+        bandwidth_gbps = 11.99f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_4_2 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "4"
+        bytes = 438381596f64
+        bandwidth_gbps = 44.35f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roofs_4 () : list acceptance::roof = [ roof_4_1 (); roof_4_2 () ]
+
+:= p5_1_a () : array f64 = ;[ 7428f64; 7093f64; 7125f64; 7609f64; 7424f64; 7172f64 ]
+
+:= p5_1_b () : array f64 = ;[ 7265f64; 7205f64; 7173f64; 7209f64; 7129f64; 7279f64 ]
+
+:= p5_1 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "V17"; ms = append (p5_1_a ()) (p5_1_b ()) }
+
+:= p5_2_a () : array f64 = ;[ 7302f64; 7047f64; 7565f64; 7504f64; 7409f64; 7218f64 ]
+
+:= p5_2_b () : array f64 = ;[ 7205f64; 7209f64; 7183f64; 7189f64; 7140f64; 7249f64 ]
+
+:= p5_2 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "V17.aa"; ms = append (p5_2_a ()) (p5_2_b ()) }
+
+:= p5_3_a () : array f64 = ;[ 10819f64; 10884f64; 11066f64; 10736f64; 10759f64; 11108f64 ]
+
+:= p5_3_b () : array f64 = ;[ 10877f64; 11695f64; 10728f64; 10982f64; 10882f64; 10760f64 ]
+
+:= p5_3 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "RUNFASTW"; ms = append (p5_3_a ()) (p5_3_b ()) }
+
+:= p5_4_a () : array f64 = ;[ 10647f64; 11069f64; 11080f64; 11231f64; 10635f64; 10716f64 ]
+
+:= p5_4_b () : array f64 = ;[ 11204f64; 11787f64; 10809f64; 11086f64; 10721f64; 10674f64 ]
+
+:= p5_4 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p5_4_a ()) (p5_4_b ()) }
+
+:= p5_5_a () : array f64 = ;[ 8310f64; 8236f64; 8279f64; 8666f64; 8262f64; 8375f64 ]
+
+:= p5_5_b () : array f64 = ;[ 8380f64; 9004f64; 8364f64; 8457f64; 8369f64; 8374f64 ]
+
+:= p5_5 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "MOJO"; ms = append (p5_5_a ()) (p5_5_b ()) }
+
+:= p5_6_a () : array f64 = ;[ 8236f64; 8223f64; 8226f64; 8603f64; 8377f64; 8283f64 ]
+
+:= p5_6_b () : array f64 = ;[ 8346f64; 8322f64; 8354f64; 8390f64; 8362f64; 8343f64 ]
+
+:= p5_6 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "MOJO.aa"; ms = append (p5_6_a ()) (p5_6_b ()) }
+
+:= p5_7_a () : array f64 = ;[ 2092f64; 2166f64; 3089f64; 2117f64; 2146f64; 2169f64 ]
+
+:= p5_7_b () : array f64 = ;[ 2162f64; 2122f64; 2143f64; 2168f64; 2141f64; 2214f64 ]
+
+:= p5_7 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "V17"; ms = append (p5_7_a ()) (p5_7_b ()) }
+
+:= p5_8_a () : array f64 = ;[ 2094f64; 2119f64; 2095f64; 2099f64; 2221f64; 2110f64 ]
+
+:= p5_8_b () : array f64 = ;[ 2155f64; 2244f64; 2308f64; 2545f64; 2172f64; 2247f64 ]
+
+:= p5_8 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "V17.aa"; ms = append (p5_8_a ()) (p5_8_b ()) }
+
+:= p5_9_a () : array f64 = ;[ 3007f64; 3149f64; 3037f64; 3040f64; 3128f64; 3034f64 ]
+
+:= p5_9_b () : array f64 = ;[ 3092f64; 3087f64; 3050f64; 3604f64; 3133f64; 3178f64 ]
+
+:= p5_9 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "RUNOMPW"; ms = append (p5_9_a ()) (p5_9_b ()) }
+
+:= p5_10_a () : array f64 = ;[ 3052f64; 3110f64; 3122f64; 3044f64; 3134f64; 3107f64 ]
+
+:= p5_10_b () : array f64 = ;[ 3056f64; 3054f64; 3029f64; 3766f64; 3085f64; 3292f64 ]
+
+:= p5_10 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p5_10_a ()) (p5_10_b ()) }
+
+:= p5_11_a () : array f64 = ;[ 2617f64; 2880f64; 2731f64; 2694f64; 2790f64; 2785f64 ]
+
+:= p5_11_b () : array f64 = ;[ 2903f64; 2690f64; 2625f64; 2743f64; 2770f64; 3160f64 ]
+
+:= p5_11 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "MOJO"; ms = append (p5_11_a ()) (p5_11_b ()) }
+
+:= p5_12_a () : array f64 = ;[ 2676f64; 2632f64; 2681f64; 2638f64; 2777f64; 2727f64 ]
+
+:= p5_12_b () : array f64 = ;[ 2776f64; 2827f64; 2692f64; 2690f64; 2648f64; 2744f64 ]
+
+:= p5_12 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "MOJO.aa"; ms = append (p5_12_a ()) (p5_12_b ()) }
+
+:= pod_5_part_1 () : list acceptance::series =
+    [ p5_1 (); p5_2 (); p5_3 (); p5_4 (); p5_5 (); p5_6 (); p5_7 (); p5_8 (); p5_9 (); p5_10 () ]
+
+:= pod_5_part_2 () : list acceptance::series = [ p5_11 (); p5_12 () ]
+
+:= pod_5 () : list acceptance::series = listm::concat [ pod_5_part_1 (); pod_5_part_2 () ]
+
+:= roof_5_1 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "1"
+        bytes = 438381596f64
+        bandwidth_gbps = 11.95f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_5_2 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "4"
+        bytes = 438381596f64
+        bandwidth_gbps = 46.42f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roofs_5 () : list acceptance::roof = [ roof_5_1 (); roof_5_2 () ]
+
+:= p6_1_a () : array f64 = ;[ 7263f64; 7278f64; 7376f64; 7261f64; 7124f64; 7110f64 ]
+
+:= p6_1_b () : array f64 = ;[ 7173f64; 7217f64; 7097f64; 7095f64; 7225f64; 7091f64 ]
+
+:= p6_1 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "V17"; ms = append (p6_1_a ()) (p6_1_b ()) }
+
+:= p6_2_a () : array f64 = ;[ 7337f64; 7633f64; 7308f64; 7121f64; 7083f64; 7136f64 ]
+
+:= p6_2_b () : array f64 = ;[ 7204f64; 7241f64; 7103f64; 7124f64; 7230f64; 7132f64 ]
+
+:= p6_2 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "V17.aa"; ms = append (p6_2_a ()) (p6_2_b ()) }
+
+:= p6_3_a () : array f64 = ;[ 10960f64; 11003f64; 10736f64; 10856f64; 10740f64; 11091f64 ]
+
+:= p6_3_b () : array f64 = ;[ 10788f64; 10574f64; 10670f64; 10867f64; 10978f64; 10839f64 ]
+
+:= p6_3 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "RUNFASTW"; ms = append (p6_3_a ()) (p6_3_b ()) }
+
+:= p6_4_a () : array f64 = ;[ 11094f64; 10922f64; 10782f64; 10742f64; 11001f64; 11158f64 ]
+
+:= p6_4_b () : array f64 = ;[ 10875f64; 10577f64; 10661f64; 10792f64; 10879f64; 10818f64 ]
+
+:= p6_4 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "RUNFASTW.aa"; ms = append (p6_4_a ()) (p6_4_b ()) }
+
+:= p6_5_a () : array f64 = ;[ 8047f64; 8153f64; 8142f64; 8172f64; 8116f64; 8349f64 ]
+
+:= p6_5_b () : array f64 = ;[ 8487f64; 8383f64; 8312f64; 8298f64; 8325f64; 8382f64 ]
+
+:= p6_5 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "MOJO"; ms = append (p6_5_a ()) (p6_5_b ()) }
+
+:= p6_6_a () : array f64 = ;[ 8609f64; 8392f64; 8205f64; 8213f64; 8044f64; 8206f64 ]
+
+:= p6_6_b () : array f64 = ;[ 8382f64; 8357f64; 8316f64; 8265f64; 8375f64; 8282f64 ]
+
+:= p6_6 () : acceptance::series =
+    { model = "s110M"; threads = "1"; arm = "MOJO.aa"; ms = append (p6_6_a ()) (p6_6_b ()) }
+
+:= p6_7_a () : array f64 = ;[ 2147f64; 2147f64; 2106f64; 2120f64; 2144f64; 2103f64 ]
+
+:= p6_7_b () : array f64 = ;[ 2130f64; 2108f64; 2174f64; 2139f64; 2108f64; 2147f64 ]
+
+:= p6_7 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "V17"; ms = append (p6_7_a ()) (p6_7_b ()) }
+
+:= p6_8_a () : array f64 = ;[ 2173f64; 2133f64; 2103f64; 2133f64; 2162f64; 2116f64 ]
+
+:= p6_8_b () : array f64 = ;[ 2112f64; 2119f64; 2111f64; 2110f64; 2126f64; 2151f64 ]
+
+:= p6_8 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "V17.aa"; ms = append (p6_8_a ()) (p6_8_b ()) }
+
+:= p6_9_a () : array f64 = ;[ 3051f64; 3102f64; 3039f64; 3103f64; 3048f64; 3026f64 ]
+
+:= p6_9_b () : array f64 = ;[ 3070f64; 3005f64; 3021f64; 3036f64; 3062f64; 3051f64 ]
+
+:= p6_9 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "RUNOMPW"; ms = append (p6_9_a ()) (p6_9_b ()) }
+
+:= p6_10_a () : array f64 = ;[ 3038f64; 3057f64; 3046f64; 3038f64; 3096f64; 3109f64 ]
+
+:= p6_10_b () : array f64 = ;[ 3082f64; 3077f64; 3021f64; 3004f64; 3024f64; 3084f64 ]
+
+:= p6_10 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "RUNOMPW.aa"; ms = append (p6_10_a ()) (p6_10_b ()) }
+
+:= p6_11_a () : array f64 = ;[ 2678f64; 2709f64; 2911f64; 2733f64; 2917f64; 2742f64 ]
+
+:= p6_11_b () : array f64 = ;[ 2677f64; 2652f64; 2686f64; 2750f64; 2705f64; 2733f64 ]
+
+:= p6_11 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "MOJO"; ms = append (p6_11_a ()) (p6_11_b ()) }
+
+:= p6_12_a () : array f64 = ;[ 2778f64; 2746f64; 2929f64; 2807f64; 2760f64; 2799f64 ]
+
+:= p6_12_b () : array f64 = ;[ 2624f64; 2658f64; 2601f64; 2794f64; 2764f64; 2624f64 ]
+
+:= p6_12 () : acceptance::series =
+    { model = "s110M"; threads = "4"; arm = "MOJO.aa"; ms = append (p6_12_a ()) (p6_12_b ()) }
+
+:= pod_6_part_1 () : list acceptance::series =
+    [ p6_1 (); p6_2 (); p6_3 (); p6_4 (); p6_5 (); p6_6 (); p6_7 (); p6_8 (); p6_9 (); p6_10 () ]
+
+:= pod_6_part_2 () : list acceptance::series = [ p6_11 (); p6_12 () ]
+
+:= pod_6 () : list acceptance::series = listm::concat [ pod_6_part_1 (); pod_6_part_2 () ]
+
+:= roof_6_1 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "1"
+        bytes = 438381596f64
+        bandwidth_gbps = 12.92f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roof_6_2 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "4"
+        bytes = 438381596f64
+        bandwidth_gbps = 49.85f64
+        fraction = 0.5f64
+        tokens = 256f64
+    }
+
+:= roofs_6 () : list acceptance::roof = [ roof_6_1 (); roof_6_2 () ]
+
+:= pods () : list (string * list acceptance::series) =
+    [ "pod1", pod_1 (); "pod2", pod_2 (); "pod3", pod_3 (); "pod4", pod_4 (); "pod5", pod_5 (); "pod6", pod_6 () ]
+
+:= all_rows () : list acceptance::row =
+    pods () |> listm::map (\ (name, xs) => acceptance::series_rows name xs) |> listm::concat
+
+:= all_roofs () : list acceptance::roof =
+    listm::concat [ roofs_1 (); roofs_2 (); roofs_3 (); roofs_4 (); roofs_5 (); roofs_6 () ]
+
+:= verdict_text (ours : string) : string =
+    acceptance::verdict_text ours [ "RUNFASTW"; "RUNOMPW"; "MOJO" ] (all_rows ()) (all_roofs ())
+
+:= expected_1 () : list string =
+    [ "CELL s15M t=1: WON"; "  pods=3 aa=+0.7% margin=+3.0%" ]
+
+:= expected_2 () : list string =
+    [
+        "  roofline: 275 tok/s vs 116 needed (+50.0% of measured bandwidth) -> WON"
+        "  vs RUNFASTW: n=36 z*100=523 hl=+31.9% ci99=[+28.8%, +35.4%] -> WON"
+    ]
+
+:= expected_3 () : list string =
+    [ "  vs MOJO: n=36 z*100=523 hl=+11.1% ci99=[+9.0%, +14.7%] -> WON"; "CELL s15M t=4: WON" ]
+
+:= expected_4 () : list string =
+    [ "  pods=3 aa=+2.5% margin=+5.1%"; "  roofline: 844 tok/s vs 425 needed (+50.0% of measured bandwidth) -> WON" ]
+
+:= expected_5 () : list string =
+    [
+        "  vs RUNOMPW: n=36 z*100=523 hl=+30.4% ci99=[+24.8%, +38.4%] -> WON"
+        "  vs MOJO: n=36 z*100=523 hl=+71.3% ci99=[+64.4%, +78.2%] -> WON"
+    ]
+
+:= expected_6 () : list string =
+    [ "CELL s42M t=1: WON"; "  pods=3 aa=+0.9% margin=+3.0%" ]
+
+:= expected_7 () : list string =
+    [
+        "  roofline: 102 tok/s vs 41 needed (+50.0% of measured bandwidth) -> WON"
+        "  vs RUNFASTW: n=36 z*100=463 hl=+7.1% ci99=[+5.5%, +8.3%] -> WON"
+    ]
+
+:= expected_8 () : list string =
+    [ "  vs MOJO: n=36 z*100=512 hl=+10.7% ci99=[+8.4%, +13.0%] -> WON"; "CELL s42M t=4: TIE" ]
+
+:= expected_9 () : list string =
+    [ "  pods=3 aa=+2.1% margin=+4.2%"; "  roofline: 331 tok/s vs 133 needed (+50.0% of measured bandwidth) -> WON" ]
+
+:= expected_10 () : list string =
+    [
+        "  vs RUNOMPW: n=36 z*100=205 hl=+1.8% ci99=[-0.6%, +3.3%] -> TIE"
+        "  vs MOJO: n=36 z*100=523 hl=+34.9% ci99=[+30.6%, +38.7%] -> WON"
+    ]
+
+:= expected_11 () : list string =
+    [ "CELL s110M t=1: WON"; "  pods=3 aa=+0.6% margin=+3.0%" ]
+
+:= expected_12 () : list string =
+    [
+        "  roofline: 35 tok/s vs 14 needed (+50.0% of measured bandwidth) -> WON"
+        "  vs RUNFASTW: n=36 z*100=523 hl=+50.0% ci99=[+47.9%, +51.7%] -> WON"
+    ]
+
+:= expected_13 () : list string =
+    [ "  vs MOJO: n=36 z*100=523 hl=+15.7% ci99=[+14.2%, +17.0%] -> WON"; "CELL s110M t=4: WON" ]
+
+:= expected_14 () : list string =
+    [ "  pods=3 aa=+2.3% margin=+4.7%"; "  roofline: 119 tok/s vs 56 needed (+50.0% of measured bandwidth) -> WON" ]
+
+:= expected_15 () : list string =
+    [
+        "  vs RUNOMPW: n=36 z*100=521 hl=+43.7% ci99=[+42.1%, +45.4%] -> WON"
+        "  vs MOJO: n=36 z*100=521 hl=+25.9% ci99=[+23.0%, +28.7%] -> WON"
+    ]
+
+:= expected_16 () : list string =
+    [ "ACCEPTANCE NOT-WON" ]
+
+:= expected_group_1 () : list string =
+    listm::concat [ expected_1 (); expected_2 (); expected_3 (); expected_4 (); expected_5 () ]
+
+:= expected_group_2 () : list string =
+    listm::concat [ expected_6 (); expected_7 (); expected_8 (); expected_9 (); expected_10 () ]
+
+:= expected_group_3 () : list string =
+    listm::concat [ expected_11 (); expected_12 (); expected_13 (); expected_14 (); expected_15 () ]
+
+:= expected_group_4 () : list string =
+    listm::concat [ expected_16 () ]
+
+:= ours_expected () : string =
+    sm'::concat_list
+        "\n"
+        (listm::concat [ expected_group_1 (); expected_group_2 (); expected_group_3 (); expected_group_4 () ])
+
+///> rust
+:# landed_borrow_and_hugepage_loader_on_six_gold_6342_pods_settle_by_the_rule =
+    verdict_text "V17" |> _assert_eq (ours_expected ())

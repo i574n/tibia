@@ -1,0 +1,61 @@
+///- --package .
+:# es_gold_capped static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+:< network
+
+:= ceil_div (a : i32) (b : i32) : i32 = (a + b - 1) / b
+
+:= student_cap_ms (p : curve::curve_plan) (start : weights) : i32 =
+    := l = clear_ledger_of (lanes::spot ()) (curve::indep start) (training_first ()) p::train_seeds
+    ceil_div l::clear_ms p::train_seeds
+
+:= capped_judge (p : curve::curve_plan) (cap : i32) : curve::margin_plan =
+    curve::margin_plan { seeds = p::train_seeds; limit_ms = cap }
+
+:== capped_run = { j : curve::margin_plan; v : es_validated::validated_plan }
+
+:= next_capped (k : capped_run) (r : weight_round) : weight_round =
+    next_weight_round r (offspring_by k::j r 0 r::parent)
+
+:~ ^ climb_capped (k : capped_run) (r : weight_round) (p : es_gold_tie::tie_pick) : es_gold_tie::tie_pick =
+    := best = es_gold_tie::tie_better es_gold_tie::LeadGold k::v r p
+    ? r::index < k::v::base::last_generation ?> climb_capped k (next_capped k r) best |: best
+
+:= run_of (v : es_validated::validated_plan) (start : weights) : capped_run =
+    { j = capped_judge v::base (student_cap_ms v::base start); v = v }
+
+:= capped_from (v : es_validated::validated_plan) (start : weights) (seed : u32) : es_gold_tie::tie_pick =
+    := k = run_of v start
+    climb_capped k (first_round k::j (curve::search_of v::base seed) start) (es_gold_tie::nothing_tied start)
+
+:= print_capped_seed (v : es_validated::validated_plan) (seed : u32) : () =
+    := p = capped_from v (bc_student::student_weights ()) seed
+    console::write_line (es_paired_gold::both_text v seed (es_gold_tie::as_pick p))
+    es_gold_wide::print_heldout v seed p
+
+:~ ^ print_capped_seeds (v : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_capped_seed v seed
+        print_capped_seeds v (seed + 1u32) last
+
+:= print_cap (v : es_validated::validated_plan) : () =
+    console::write_line ("cap_ms\t" ++#? student_cap_ms v::base (bc_student::student_weights ()))
+
+:= seeds_env (first : u32) (last : u32) : u32 * u32 =
+    es_gold_tie::seed_env "TIBIA_SEED_FIRST" first, es_gold_tie::seed_env "TIBIA_SEED_LAST" last
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    := v = es_gold_wide::env_plan ()
+    print_cap v
+    := first, last = seeds_env 89u32 100u32
+    print_capped_seeds v first last
+    0i32
+
+///> c
+:# the_cap_rounds_up_so_the_student_itself_passes =
+    (es_gold_capped::ceil_div 1000 64, es_gold_capped::ceil_div 1024 64, es_gold_capped::ceil_div 1025 64)
+    |> _assert_eq (16, 16, 17)

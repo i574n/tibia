@@ -1,0 +1,14 @@
+///- --package .
+:< sm'_operators
+:< lanes
+:< hunting_pack
+
+:~ ^ hunted (c : camp) (t : tactic) (seeds : i32) (s : lanes_gpu_slot::hunt_state) : lanes_gpu_slot::hunt_state =
+    ? s::done ?> s |: hunted c t seeds (lanes_gpu_slot::cycle c t seeds s)
+
+:= main () : i32 =
+    := c = clearing (spot ())
+    := t = network_tactic (network::zero_weights ())
+    := s = hunted c t 2 (lanes_gpu_slot::first_hunt c)
+    console::write_line ("slot_ref\t" ++#? (s::tick + s::ledger::clear_ms))
+    0i32

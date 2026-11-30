@@ -51,18 +51,18 @@ $rows = foreach ($name in $Candidates.Keys) {
     $p12 = @(Get-Moments $s12.clear arm potions)
     $mean = { param($set, $arm) ($set | Where-Object group -eq "$arm").mean }
     $targets = [ordered]@{
-        'PR-11 rules' = @{ model = (& $mean $p11 0); live = 14.42; se = 0.47; gate = $false }
-        'PR-12 retreat' = @{ model = 0.25 * (& $mean $p11 1) + 0.75 * (& $mean $p12 1); live = 12.75; se = 0.46; gate = $false }
-        'PR-16 rules' = @{ model = (& $mean $p11 0); live = 14.35; se = 0.650; gate = $true }
-        'PR-16 retreat' = @{ model = (& $mean $p11 1); live = 12.45; se = 0.540; gate = $true }
+        'PR-11 rules' = @{ model = (& $mean $p11 0); live = 14.42; se = 0.47; check = $false }
+        'PR-12 retreat' = @{ model = 0.25 * (& $mean $p11 1) + 0.75 * (& $mean $p12 1); live = 12.75; se = 0.46; check = $false }
+        'PR-16 rules' = @{ model = (& $mean $p11 0); live = 14.35; se = 0.650; check = $true }
+        'PR-16 retreat' = @{ model = (& $mean $p11 1); live = 12.45; se = 0.540; check = $true }
     }
     if (![double]::IsNaN($Pr17Rules)) {
-        $targets['PR-17 rules'] = @{ model = (& $mean $p11 0); live = $Pr17Rules; se = $Pr17RulesSe; gate = $true }
-        $targets['PR-17 retreat'] = @{ model = (& $mean $p11 1); live = $Pr17Retreat; se = $Pr17RetreatSe; gate = $true }
+        $targets['PR-17 rules'] = @{ model = (& $mean $p11 0); live = $Pr17Rules; se = $Pr17RulesSe; check = $true }
+        $targets['PR-17 retreat'] = @{ model = (& $mean $p11 1); live = $Pr17Retreat; se = $Pr17RetreatSe; check = $true }
     }
     $ts = [ordered]@{}
     foreach ($key in $targets.Keys) { $g = $targets[$key]; $ts[$key] = ($g.model - $g.live) / $g.se }
-    $gated = @($targets.Keys | Where-Object { $targets[$_].gate } | ForEach-Object { $ts[$_] })
+    $checkRows = @($targets.Keys | Where-Object { $targets[$_].check } | ForEach-Object { $ts[$_] })
     $model = Get-Moments $s11.clear arm steps | Where-Object group -eq '1'
     $tSteps = ($live.mean - $model.mean) / [math]::Sqrt($live.var / $live.n + $model.var / $model.n)
     $hunter = @($s11.hunter | Where-Object cleared -eq '1').Count
@@ -71,14 +71,14 @@ $rows = foreach ($name in $Candidates.Keys) {
     [pscustomobject]@{
         candidate = $name
         t = ($ts.Keys | ForEach-Object { '{0} {1:N2}' -f $_, $ts[$_] }) -join '; '
-        a_arms = @($gated | Where-Object { [math]::Abs($_) -gt 2.09 }).Count -eq 0
+        a_arms = @($checkRows | Where-Object { [math]::Abs($_) -gt 2.09 }).Count -eq 0
         steps = '{0:N1}' -f $model.mean; b_steps = [math]::Abs($tSteps) -le 2
         hunter = $hunter; c_hunter = $hunter -ge 45 -and $hunter -le 80
         hunter_hits = '{0:N2}' -f ($s11.hunter | ForEach-Object { [int]$_.taken } | Measure-Object -Average).Average
         hunter_potions = '{0:N2}' -f ($s11.hunter | ForEach-Object { [int]$_.potions } | Measure-Object -Average).Average
         kills = '{0:N2}' -f $kills.mean; d_kills = [math]::Abs($tKills) -le 2.26
         hunt_potions = '{0:N2}' -f ($s12.hunt | ForEach-Object { [int]$_.potions } | Measure-Object -Average).Average
-        S = [math]::Round((($gated | ForEach-Object { $_ * $_ }) | Measure-Object -Sum).Sum, 2)
+        S = [math]::Round((($checkRows | ForEach-Object { $_ * $_ }) | Measure-Object -Sum).Sum, 2)
         changes = $builders.Count
     }
 }

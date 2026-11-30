@@ -49,7 +49,8 @@
     := twice = bc_indep2::next_round (bc_indep2::next_round (bc_run::pairs_from (training_first ())))
     bc_train::quantized (bc_indep::trained_independent twice), twice
 
-:= traced (w : network::weights) (theta : i32) : () = bc_lockstep2::seeds_from (bc_run::bc_camp ()) (thresholded w theta) 0
+:= traced (w : network::weights) (theta : i32) : () =
+    bc_lockstep2::seeds_from (bc_run::bc_camp ()) (thresholded w theta) 0
 
 := reported (w : network::weights) (theta : i32) : () =
     bc_indep::evaluated "I2" (bc_indep::student_tactic w)

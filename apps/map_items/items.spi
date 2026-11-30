@@ -8,13 +8,14 @@
 
 := known_item (identity : i32) : bool = identity >= 0 && identity < item_id_limit ()
 
+:~ ^ fill_from \* t. (x : array t) (value : t) (i : i32) : () =
+    ? i < length x ?>
+        set x i value
+        fill_from x value (i + 1)
+
 := filled \* t. (count : i32) (value : t) : array t =
     := x : array t = create count
-    :~ ^ fill (i : i32) : () =
-        ? i < count ?>
-            set x i value
-            fill (i + 1)
-    fill 0
+    fill_from x value 0
     x
 := word_byte (c : u8) : bool =
     (c >= 48u8 && c <= 57u8) || (c >= 65u8 && c <= 90u8) || (c >= 97u8 && c <= 122u8) || c = 95u8
@@ -118,10 +119,11 @@
 
 := ids_of ((text, needle) : bytes * string) : array bool = ids_with text needle
 
-:= sample_items () : bytes =
-    := single = "<item id=\"7\" name=\"a\"><attribute key=\"floorchange\" value=\"down\"/></item>"
-    := ranged = "<item fromid=\"10\" toid=\"12\"><attribute key=\"floorchange\"/></item><item id=\"8\"/>"
-    sm'::utf8_get_bytes (sm'::(++#) single ranged)
+:= single_sample () : string = "<item id=\"7\" name=\"a\"><attribute key=\"floorchange\" value=\"down\"/></item>"
+
+:= ranged_sample () : string = "<item fromid=\"10\" toid=\"12\"><attribute key=\"floorchange\"/></item><item id=\"8\"/>"
+
+:= sample_items () : bytes = sm'::utf8_get_bytes (sm'::(++#) (single_sample ()) (ranged_sample ()))
 
 ///> rust
 ///> c

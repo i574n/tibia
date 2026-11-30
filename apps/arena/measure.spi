@@ -6,7 +6,6 @@
 := health_potion () : i32 = 266
 := swing_ms () : i32 = 2000
 := potion_gap_ms () : i32 = 1000
-:= tick_ms () : i32 = 100
 := run_ms () : i32 = 200000
 
 :== bench_counts = { misses : mut i32; kills : mut i32; potions : mut i32; pending_hit : mut i32 }
@@ -166,7 +165,7 @@
     ?> gauge::finish_once_without_parity b::run::done "offline"
     |:
         ?= tick_step b p ?|
-        | Some next => client::after (tick_ms ()) \ () => ticked b next
+        | Some next => client::next_tick \ () => ticked b next
         | None => ()
 
 := tick (b : bench) : () = ticked b { swing_at = *b::run::started_at; potion_at = 0 }

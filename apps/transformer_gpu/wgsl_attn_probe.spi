@@ -56,27 +56,34 @@
     := shifted = sum_squares x 0u32 0f32 / conv (dim ()) + 0.00001f32
     1f32 / $'sqrt(!shifted)' : f32
 
+:= normed_x (x : u32) (inv : f32) (j : u32) : f32 = float_word (rms_base () + j) * (inv * float_word (x + j))
+
 :~ row_dot (base : u32) (x : u32) (inv : f32) (row : u32) (j : u32) (s : f32) : f32 =
     ? j = dim ()
     ?> s
     |:
-        := xb = float_word (rms_base () + j) * (inv * float_word (x + j))
+        := xb = normed_x x inv j
         row_dot base x inv row (j + 1u32) (fused (float_word (base + row * dim () + j)) xb s)
 
 :~ proj (base : u32) (pos : u32) (row : u32) : f32 =
     := x = emb_of_pos pos
     row_dot base x (inv_rms x) row 0u32 0f32
 
-:~ rope_at (base : u32) (pos : u32) (i : u32) : f32 =
-    := even = i - i % 2u32
+:= rope_angle (pos : u32) (even : u32) : f32 * f32 =
     := at = rope_base () + pos * dim () + even
     := c = float_word at
     := s = float_word (at + 1u32)
+    c, s
+
+:= rope_turn (v0 : f32) (v1 : f32) (c : f32) (s : f32) (first : bool) : f32 =
+    ? first ?> $'fma(!v0, !c, -(!v1 * !s))' : f32 |: $'fma(!v0, !s, !v1 * !c)' : f32
+
+:~ rope_at (base : u32) (pos : u32) (i : u32) : f32 =
+    := even = i - i % 2u32
+    := c, s = rope_angle pos even
     := v0 = proj base pos even
     := v1 = proj base pos (even + 1u32)
-    ? i = even
-    ?> $'fma(!v0, !c, -(!v1 * !s))' : f32
-    |: $'fma(!v0, !s, !v1 * !c)' : f32
+    rope_turn v0 v1 c s (i = even)
 
 :~ score_dot (t : u32) (i : u32) (s : f32) : f32 =
     ? i = hs ()
@@ -87,12 +94,14 @@
     := width = conv (hs ()) : f32
     score_dot t 0u32 0f32 / $'sqrt(!width)' : f32
 
-:~ att_of (t : u32) : f32 =
-    := s0 = score 0u32
-    := s1 = score 1u32
+:= softmax_pair (s0 : f32) (s1 : f32) : f32 * f32 =
     := mx = ? s0 > s1 ?> s0 |: s1
     := e0 = $'exp(!s0 - !mx)' : f32
     := e1 = $'exp(!s1 - !mx)' : f32
+    e0, e1
+
+:~ att_of (t : u32) : f32 =
+    := e0, e1 = softmax_pair (score 0u32) (score 1u32)
     := total = (0f32 + e0) + e1
     ? t = 0u32 ?> e0 / total |: e1 / total
 
@@ -102,19 +111,16 @@
 
 := bits (v : f32) : i32 = conv (convert::bits_of_f32 v)
 
+:= late_bits (l : u32) (d : u32) (kv : u32) : i32 =
+    ? l < d + kv + 2u32 + hs () ?> bits (out_of (l - d - kv - 2u32)) |: 0i32
+
+:= tail_bits (l : u32) (d : u32) (kv : u32) : i32 =
+    ? l < d + kv
+    ?> bits (rope_at (wk_base ()) 1u32 (l - d))
+    |: ? l < d + kv + 2u32 ?> bits (att_of (l - d - kv)) |: late_bits l d kv
+
 := main () : i32 =
     := l = lane ()
     := d = dim ()
     := kv = kv_dim ()
-    ? l < d
-    ?> bits (rope_at (wq_base ()) 1u32 l)
-    |:
-        ? l < d + kv
-        ?> bits (rope_at (wk_base ()) 1u32 (l - d))
-        |:
-            ? l < d + kv + 2u32
-            ?> bits (att_of (l - d - kv))
-            |:
-                ? l < d + kv + 2u32 + hs ()
-                ?> bits (out_of (l - d - kv - 2u32))
-                |: 0i32
+    ? l < d ?> bits (rope_at (wq_base ()) 1u32 l) |: tail_bits l d kv

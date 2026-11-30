@@ -23,7 +23,7 @@
     "lanes kernel, 64 threads, registers not counted: " ++# occupancy::described (occupancy::launch d (lanes_kernel ()))
 
 := main () : i32 =
-    ?= occupancy::probed 0i32 ?|
+    ?= occupancy::gauged 0i32 ?|
     | Some d =>
         console::write_line (device_line d)
         console::write_line (plan_line d)

@@ -1,0 +1,559 @@
+///- --package .
+:# tfs_gpu_tiled_grid static =
+    :< testing
+
+:< sm'_operators
+
+:= p1_1_a () : array f64 = ;[ 87.883f64; 95.079f64; 92.295f64; 90.116f64; 92.784f64; 91.044f64 ]
+
+:= p1_1_b () : array f64 = ;[ 101.916f64; 101.402f64; 96.625f64; 86.851f64; 84.916f64; 99.980f64 ]
+
+:= p1_1 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "MP3"; ms = append (p1_1_a ()) (p1_1_b ()) }
+
+:= p1_2_a () : array f64 = ;[ 93.783f64; 95.503f64; 90.262f64; 92.881f64; 101.682f64; 93.092f64 ]
+
+:= p1_2_b () : array f64 = ;[ 84.362f64; 94.705f64; 88.510f64; 91.410f64; 96.995f64; 97.628f64 ]
+
+:= p1_2 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p1_2_a ()) (p1_2_b ()) }
+
+:= p1_3_a () : array f64 = ;[ 22.554f64; 22.376f64; 22.442f64; 22.590f64; 22.506f64; 22.486f64 ]
+
+:= p1_3_b () : array f64 = ;[ 22.603f64; 22.665f64; 22.374f64; 22.437f64; 22.483f64; 22.733f64 ]
+
+:= p1_3 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRID9"; ms = append (p1_3_a ()) (p1_3_b ()) }
+
+:= p1_4_a () : array f64 = ;[ 22.718f64; 22.473f64; 22.388f64; 22.564f64; 22.393f64; 22.391f64 ]
+
+:= p1_4_b () : array f64 = ;[ 22.424f64; 22.451f64; 22.484f64; 22.334f64; 22.735f64; 22.419f64 ]
+
+:= p1_4 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p1_4_a ()) (p1_4_b ()) }
+
+:= p1_5_a () : array f64 = ;[ 18.488f64; 18.192f64; 18.163f64; 18.166f64; 18.165f64; 18.228f64 ]
+
+:= p1_5_b () : array f64 = ;[ 18.182f64; 18.266f64; 18.156f64; 18.191f64; 18.175f64; 18.461f64 ]
+
+:= p1_5 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRIDT"; ms = append (p1_5_a ()) (p1_5_b ()) }
+
+:= p1_6_a () : array f64 = ;[ 18.180f64; 18.169f64; 18.141f64; 18.199f64; 18.181f64; 18.183f64 ]
+
+:= p1_6_b () : array f64 = ;[ 18.282f64; 18.317f64; 18.193f64; 18.203f64; 18.184f64; 18.212f64 ]
+
+:= p1_6 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p1_6_a ()) (p1_6_b ()) }
+
+:= p1_7_a () : array f64 = ;[ 140.312f64; 137.292f64; 144.540f64; 149.684f64; 127.561f64; 134.262f64 ]
+
+:= p1_7_b () : array f64 = ;[ 136.474f64; 140.018f64; 137.189f64; 152.299f64; 137.758f64; 136.293f64 ]
+
+:= p1_7 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "MP3"; ms = append (p1_7_a ()) (p1_7_b ()) }
+
+:= p1_8_a () : array f64 = ;[ 142.778f64; 127.532f64; 136.649f64; 129.902f64; 131.647f64; 127.600f64 ]
+
+:= p1_8_b () : array f64 = ;[ 137.056f64; 137.519f64; 141.366f64; 139.550f64; 127.915f64; 137.251f64 ]
+
+:= p1_8 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p1_8_a ()) (p1_8_b ()) }
+
+:= p1_9_a () : array f64 = ;[ 41.546f64; 41.514f64; 41.522f64; 41.309f64; 41.805f64; 41.729f64 ]
+
+:= p1_9_b () : array f64 = ;[ 41.567f64; 41.501f64; 41.456f64; 41.462f64; 41.403f64; 41.410f64 ]
+
+:= p1_9 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRID9"; ms = append (p1_9_a ()) (p1_9_b ()) }
+
+:= p1_10_a () : array f64 = ;[ 41.541f64; 41.614f64; 41.477f64; 41.605f64; 41.584f64; 41.367f64 ]
+
+:= p1_10_b () : array f64 = ;[ 41.426f64; 41.460f64; 41.487f64; 41.496f64; 41.461f64; 41.464f64 ]
+
+:= p1_10 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p1_10_a ()) (p1_10_b ()) }
+
+:= p1_11_a () : array f64 = ;[ 32.990f64; 33.027f64; 32.996f64; 33.080f64; 32.939f64; 33.085f64 ]
+
+:= p1_11_b () : array f64 = ;[ 32.930f64; 32.942f64; 32.985f64; 33.189f64; 33.031f64; 32.996f64 ]
+
+:= p1_11 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRIDT"; ms = append (p1_11_a ()) (p1_11_b ()) }
+
+:= p1_12_a () : array f64 = ;[ 32.991f64; 33.125f64; 33.177f64; 33.166f64; 32.934f64; 33.208f64 ]
+
+:= p1_12_b () : array f64 = ;[ 32.978f64; 32.357f64; 32.983f64; 32.907f64; 33.052f64; 33.109f64 ]
+
+:= p1_12 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p1_12_a ()) (p1_12_b ()) }
+
+:= p1_13_a () : array f64 = ;[ 233.660f64; 316.965f64; 221.535f64; 221.856f64; 505.685f64; 215.137f64 ]
+
+:= p1_13_b () : array f64 = ;[ 219.808f64; 428.523f64; 235.935f64; 333.474f64; 239.811f64; 469.903f64 ]
+
+:= p1_13 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "MP3"; ms = append (p1_13_a ()) (p1_13_b ()) }
+
+:= p1_14_a () : array f64 = ;[ 238.308f64; 232.515f64; 220.782f64; 221.664f64; 422.778f64; 212.712f64 ]
+
+:= p1_14_b () : array f64 = ;[ 316.172f64; 218.512f64; 236.506f64; 875.245f64; 240.596f64; 953.172f64 ]
+
+:= p1_14 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p1_14_a ()) (p1_14_b ()) }
+
+:= p1_15_a () : array f64 = ;[ 81.857f64; 82.140f64; 244.507f64; 82.291f64; 82.283f64; 82.622f64 ]
+
+:= p1_15_b () : array f64 = ;[ 82.440f64; 82.496f64; 82.756f64; 82.711f64; 82.764f64; 82.780f64 ]
+
+:= p1_15 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRID9"; ms = append (p1_15_a ()) (p1_15_b ()) }
+
+:= p1_16_a () : array f64 = ;[ 82.846f64; 293.659f64; 82.250f64; 82.639f64; 81.859f64; 82.439f64 ]
+
+:= p1_16_b () : array f64 = ;[ 81.858f64; 82.390f64; 82.678f64; 82.707f64; 82.940f64; 82.518f64 ]
+
+:= p1_16 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p1_16_a ()) (p1_16_b ()) }
+
+:= p1_17_a () : array f64 = ;[ 61.571f64; 340.672f64; 61.485f64; 61.731f64; 61.463f64; 61.385f64 ]
+
+:= p1_17_b () : array f64 = ;[ 61.520f64; 61.433f64; 61.339f64; 61.628f64; 60.926f64; 61.758f64 ]
+
+:= p1_17 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRIDT"; ms = append (p1_17_a ()) (p1_17_b ()) }
+
+:= p1_18_a () : array f64 = ;[ 61.540f64; 61.280f64; 61.400f64; 61.467f64; 61.414f64; 61.765f64 ]
+
+:= p1_18_b () : array f64 = ;[ 61.657f64; 61.628f64; 61.452f64; 61.691f64; 61.540f64; 61.549f64 ]
+
+:= p1_18 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p1_18_a ()) (p1_18_b ()) }
+
+:= pod_1_part_1 () : list acceptance::series =
+    [ p1_1 (); p1_2 (); p1_3 (); p1_4 (); p1_5 (); p1_6 (); p1_7 (); p1_8 (); p1_9 (); p1_10 () ]
+
+:= pod_1_part_2 () : list acceptance::series =
+    [ p1_11 (); p1_12 (); p1_13 (); p1_14 (); p1_15 (); p1_16 (); p1_17 (); p1_18 () ]
+
+:= pod_1 () : list acceptance::series = listm::concat [ pod_1_part_1 (); pod_1_part_2 () ]
+
+:= roof_1_1 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "gpu"
+        bytes = 60816028f64
+        bandwidth_gbps = 577.6f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roof_1_2 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "gpu"
+        bytes = 167020572f64
+        bandwidth_gbps = 593.3f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roof_1_3 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "gpu"
+        bytes = 438381596f64
+        bandwidth_gbps = 588.8f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roofs_1 () : list acceptance::roof = [ roof_1_1 (); roof_1_2 (); roof_1_3 () ]
+
+:= p2_1_a () : array f64 = ;[ 94.160f64; 91.774f64; 90.669f64; 92.616f64; 100.746f64; 91.385f64 ]
+
+:= p2_1_b () : array f64 = ;[ 90.082f64; 92.456f64; 92.204f64; 101.978f64; 89.688f64; 98.561f64 ]
+
+:= p2_1 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "MP3"; ms = append (p2_1_a ()) (p2_1_b ()) }
+
+:= p2_2_a () : array f64 = ;[ 95.276f64; 99.116f64; 92.672f64; 97.688f64; 96.003f64; 97.321f64 ]
+
+:= p2_2_b () : array f64 = ;[ 90.444f64; 103.736f64; 90.078f64; 91.170f64; 88.071f64; 91.099f64 ]
+
+:= p2_2 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p2_2_a ()) (p2_2_b ()) }
+
+:= p2_3_a () : array f64 = ;[ 22.508f64; 22.484f64; 22.335f64; 22.419f64; 22.378f64; 22.391f64 ]
+
+:= p2_3_b () : array f64 = ;[ 22.421f64; 22.360f64; 22.430f64; 22.398f64; 22.565f64; 22.512f64 ]
+
+:= p2_3 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRID9"; ms = append (p2_3_a ()) (p2_3_b ()) }
+
+:= p2_4_a () : array f64 = ;[ 22.373f64; 22.400f64; 22.403f64; 22.408f64; 22.390f64; 22.398f64 ]
+
+:= p2_4_b () : array f64 = ;[ 22.393f64; 22.679f64; 22.357f64; 22.396f64; 22.516f64; 22.379f64 ]
+
+:= p2_4 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p2_4_a ()) (p2_4_b ()) }
+
+:= p2_5_a () : array f64 = ;[ 18.194f64; 18.168f64; 18.160f64; 18.177f64; 18.144f64; 18.185f64 ]
+
+:= p2_5_b () : array f64 = ;[ 18.148f64; 18.204f64; 18.260f64; 18.184f64; 18.192f64; 18.162f64 ]
+
+:= p2_5 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRIDT"; ms = append (p2_5_a ()) (p2_5_b ()) }
+
+:= p2_6_a () : array f64 = ;[ 18.177f64; 18.167f64; 18.140f64; 18.163f64; 18.128f64; 18.199f64 ]
+
+:= p2_6_b () : array f64 = ;[ 18.161f64; 18.477f64; 18.148f64; 18.145f64; 18.177f64; 18.239f64 ]
+
+:= p2_6 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p2_6_a ()) (p2_6_b ()) }
+
+:= p2_7_a () : array f64 = ;[ 137.092f64; 139.256f64; 140.205f64; 139.835f64; 140.734f64; 140.493f64 ]
+
+:= p2_7_b () : array f64 = ;[ 137.264f64; 137.996f64; 137.330f64; 145.434f64; 138.113f64; 141.402f64 ]
+
+:= p2_7 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "MP3"; ms = append (p2_7_a ()) (p2_7_b ()) }
+
+:= p2_8_a () : array f64 = ;[ 147.458f64; 145.158f64; 154.327f64; 145.003f64; 142.089f64; 138.564f64 ]
+
+:= p2_8_b () : array f64 = ;[ 137.323f64; 137.247f64; 143.166f64; 136.417f64; 139.643f64; 141.235f64 ]
+
+:= p2_8 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p2_8_a ()) (p2_8_b ()) }
+
+:= p2_9_a () : array f64 = ;[ 41.388f64; 41.462f64; 41.442f64; 41.478f64; 41.506f64; 41.442f64 ]
+
+:= p2_9_b () : array f64 = ;[ 41.432f64; 41.475f64; 41.482f64; 41.513f64; 41.343f64; 41.408f64 ]
+
+:= p2_9 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRID9"; ms = append (p2_9_a ()) (p2_9_b ()) }
+
+:= p2_10_a () : array f64 = ;[ 41.417f64; 41.466f64; 41.402f64; 41.527f64; 41.649f64; 41.339f64 ]
+
+:= p2_10_b () : array f64 = ;[ 41.460f64; 41.414f64; 41.480f64; 41.445f64; 41.378f64; 41.377f64 ]
+
+:= p2_10 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p2_10_a ()) (p2_10_b ()) }
+
+:= p2_11_a () : array f64 = ;[ 32.939f64; 32.966f64; 32.963f64; 33.122f64; 32.930f64; 32.906f64 ]
+
+:= p2_11_b () : array f64 = ;[ 32.909f64; 32.920f64; 32.944f64; 32.888f64; 33.003f64; 32.934f64 ]
+
+:= p2_11 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRIDT"; ms = append (p2_11_a ()) (p2_11_b ()) }
+
+:= p2_12_a () : array f64 = ;[ 33.149f64; 33.027f64; 33.075f64; 32.921f64; 33.019f64; 33.002f64 ]
+
+:= p2_12_b () : array f64 = ;[ 32.992f64; 32.972f64; 32.952f64; 33.008f64; 32.933f64; 32.944f64 ]
+
+:= p2_12 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p2_12_a ()) (p2_12_b ()) }
+
+:= p2_13_a () : array f64 = ;[ 237.630f64; 232.678f64; 236.922f64; 234.742f64; 253.395f64; 254.004f64 ]
+
+:= p2_13_b () : array f64 = ;[ 240.006f64; 246.573f64; 249.038f64; 237.162f64; 244.335f64; 234.357f64 ]
+
+:= p2_13 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "MP3"; ms = append (p2_13_a ()) (p2_13_b ()) }
+
+:= p2_14_a () : array f64 = ;[ 238.624f64; 237.091f64; 250.005f64; 253.229f64; 255.067f64; 241.814f64 ]
+
+:= p2_14_b () : array f64 = ;[ 246.023f64; 236.926f64; 253.346f64; 425.369f64; 268.209f64; 244.358f64 ]
+
+:= p2_14 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p2_14_a ()) (p2_14_b ()) }
+
+:= p2_15_a () : array f64 = ;[ 82.890f64; 82.744f64; 82.752f64; 82.853f64; 82.681f64; 81.854f64 ]
+
+:= p2_15_b () : array f64 = ;[ 82.699f64; 82.759f64; 82.829f64; 82.873f64; 82.846f64; 81.863f64 ]
+
+:= p2_15 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRID9"; ms = append (p2_15_a ()) (p2_15_b ()) }
+
+:= p2_16_a () : array f64 = ;[ 82.709f64; 82.818f64; 82.789f64; 82.552f64; 82.777f64; 82.687f64 ]
+
+:= p2_16_b () : array f64 = ;[ 82.701f64; 82.768f64; 82.678f64; 82.675f64; 82.897f64; 82.676f64 ]
+
+:= p2_16 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p2_16_a ()) (p2_16_b ()) }
+
+:= p2_17_a () : array f64 = ;[ 61.572f64; 61.568f64; 61.765f64; 61.433f64; 61.482f64; 61.531f64 ]
+
+:= p2_17_b () : array f64 = ;[ 61.468f64; 61.671f64; 61.579f64; 61.546f64; 61.652f64; 61.744f64 ]
+
+:= p2_17 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRIDT"; ms = append (p2_17_a ()) (p2_17_b ()) }
+
+:= p2_18_a () : array f64 = ;[ 61.480f64; 61.694f64; 61.468f64; 61.425f64; 61.604f64; 61.660f64 ]
+
+:= p2_18_b () : array f64 = ;[ 61.688f64; 61.647f64; 61.440f64; 61.619f64; 61.461f64; 61.698f64 ]
+
+:= p2_18 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p2_18_a ()) (p2_18_b ()) }
+
+:= pod_2_part_1 () : list acceptance::series =
+    [ p2_1 (); p2_2 (); p2_3 (); p2_4 (); p2_5 (); p2_6 (); p2_7 (); p2_8 (); p2_9 (); p2_10 () ]
+
+:= pod_2_part_2 () : list acceptance::series =
+    [ p2_11 (); p2_12 (); p2_13 (); p2_14 (); p2_15 (); p2_16 (); p2_17 (); p2_18 () ]
+
+:= pod_2 () : list acceptance::series = listm::concat [ pod_2_part_1 (); pod_2_part_2 () ]
+
+:= roof_2_1 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "gpu"
+        bytes = 60816028f64
+        bandwidth_gbps = 577.3f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roof_2_2 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "gpu"
+        bytes = 167020572f64
+        bandwidth_gbps = 591.0f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roof_2_3 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "gpu"
+        bytes = 438381596f64
+        bandwidth_gbps = 589.1f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roofs_2 () : list acceptance::roof = [ roof_2_1 (); roof_2_2 (); roof_2_3 () ]
+
+:= p3_1_a () : array f64 = ;[ 86.316f64; 89.167f64; 119.884f64; 91.615f64; 90.166f64; 90.235f64 ]
+
+:= p3_1_b () : array f64 = ;[ 90.268f64; 89.510f64; 98.413f64; 90.955f64; 97.493f64; 97.524f64 ]
+
+:= p3_1 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "MP3"; ms = append (p3_1_a ()) (p3_1_b ()) }
+
+:= p3_2_a () : array f64 = ;[ 89.901f64; 91.816f64; 92.366f64; 98.093f64; 94.515f64; 90.128f64 ]
+
+:= p3_2_b () : array f64 = ;[ 96.754f64; 91.438f64; 92.593f64; 99.654f64; 91.120f64; 89.475f64 ]
+
+:= p3_2 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p3_2_a ()) (p3_2_b ()) }
+
+:= p3_3_a () : array f64 = ;[ 22.408f64; 22.420f64; 22.430f64; 22.437f64; 22.395f64; 22.403f64 ]
+
+:= p3_3_b () : array f64 = ;[ 22.367f64; 22.394f64; 22.414f64; 22.395f64; 22.376f64; 22.443f64 ]
+
+:= p3_3 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRID9"; ms = append (p3_3_a ()) (p3_3_b ()) }
+
+:= p3_4_a () : array f64 = ;[ 22.422f64; 22.397f64; 22.385f64; 22.404f64; 22.402f64; 22.386f64 ]
+
+:= p3_4_b () : array f64 = ;[ 22.378f64; 22.336f64; 22.386f64; 22.405f64; 22.402f64; 22.401f64 ]
+
+:= p3_4 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p3_4_a ()) (p3_4_b ()) }
+
+:= p3_5_a () : array f64 = ;[ 18.150f64; 18.158f64; 18.182f64; 18.159f64; 18.178f64; 18.197f64 ]
+
+:= p3_5_b () : array f64 = ;[ 18.144f64; 18.168f64; 18.154f64; 18.168f64; 18.186f64; 18.210f64 ]
+
+:= p3_5 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRIDT"; ms = append (p3_5_a ()) (p3_5_b ()) }
+
+:= p3_6_a () : array f64 = ;[ 18.141f64; 18.156f64; 18.172f64; 18.202f64; 18.184f64; 18.154f64 ]
+
+:= p3_6_b () : array f64 = ;[ 18.159f64; 18.131f64; 18.130f64; 18.181f64; 18.193f64; 18.160f64 ]
+
+:= p3_6 () : acceptance::series =
+    { model = "s15M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p3_6_a ()) (p3_6_b ()) }
+
+:= p3_7_a () : array f64 = ;[ 145.498f64; 137.029f64; 140.462f64; 135.685f64; 135.743f64; 137.087f64 ]
+
+:= p3_7_b () : array f64 = ;[ 138.595f64; 138.268f64; 135.224f64; 135.489f64; 134.046f64; 142.586f64 ]
+
+:= p3_7 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "MP3"; ms = append (p3_7_a ()) (p3_7_b ()) }
+
+:= p3_8_a () : array f64 = ;[ 135.516f64; 135.429f64; 135.138f64; 135.743f64; 138.652f64; 136.930f64 ]
+
+:= p3_8_b () : array f64 = ;[ 138.055f64; 135.367f64; 133.701f64; 134.313f64; 136.407f64; 144.113f64 ]
+
+:= p3_8 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p3_8_a ()) (p3_8_b ()) }
+
+:= p3_9_a () : array f64 = ;[ 41.447f64; 41.480f64; 41.371f64; 41.404f64; 41.350f64; 41.378f64 ]
+
+:= p3_9_b () : array f64 = ;[ 41.502f64; 41.307f64; 41.289f64; 41.521f64; 41.439f64; 41.470f64 ]
+
+:= p3_9 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRID9"; ms = append (p3_9_a ()) (p3_9_b ()) }
+
+:= p3_10_a () : array f64 = ;[ 41.390f64; 41.400f64; 41.478f64; 41.519f64; 41.356f64; 41.426f64 ]
+
+:= p3_10_b () : array f64 = ;[ 41.433f64; 41.414f64; 41.532f64; 41.379f64; 41.496f64; 41.748f64 ]
+
+:= p3_10 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p3_10_a ()) (p3_10_b ()) }
+
+:= p3_11_a () : array f64 = ;[ 32.954f64; 32.923f64; 33.026f64; 32.958f64; 33.018f64; 32.929f64 ]
+
+:= p3_11_b () : array f64 = ;[ 33.020f64; 33.179f64; 32.928f64; 32.926f64; 32.962f64; 32.945f64 ]
+
+:= p3_11 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRIDT"; ms = append (p3_11_a ()) (p3_11_b ()) }
+
+:= p3_12_a () : array f64 = ;[ 32.918f64; 32.947f64; 32.961f64; 33.009f64; 32.924f64; 32.938f64 ]
+
+:= p3_12_b () : array f64 = ;[ 33.006f64; 33.080f64; 32.939f64; 32.953f64; 32.977f64; 32.974f64 ]
+
+:= p3_12 () : acceptance::series =
+    { model = "s42M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p3_12_a ()) (p3_12_b ()) }
+
+:= p3_13_a () : array f64 = ;[ 231.364f64; 231.075f64; 231.797f64; 245.453f64; 230.462f64; 232.058f64 ]
+
+:= p3_13_b () : array f64 = ;[ 241.783f64; 236.932f64; 230.230f64; 236.266f64; 230.656f64; 232.105f64 ]
+
+:= p3_13 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "MP3"; ms = append (p3_13_a ()) (p3_13_b ()) }
+
+:= p3_14_a () : array f64 = ;[ 237.912f64; 231.952f64; 230.685f64; 249.781f64; 218.254f64; 235.405f64 ]
+
+:= p3_14_b () : array f64 = ;[ 247.561f64; 267.605f64; 232.347f64; 231.378f64; 239.546f64; 239.548f64 ]
+
+:= p3_14 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "MP3.aa"; ms = append (p3_14_a ()) (p3_14_b ()) }
+
+:= p3_15_a () : array f64 = ;[ 82.624f64; 82.784f64; 82.788f64; 82.710f64; 82.786f64; 82.777f64 ]
+
+:= p3_15_b () : array f64 = ;[ 82.843f64; 82.731f64; 82.624f64; 82.720f64; 82.883f64; 82.852f64 ]
+
+:= p3_15 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRID9"; ms = append (p3_15_a ()) (p3_15_b ()) }
+
+:= p3_16_a () : array f64 = ;[ 82.725f64; 81.768f64; 82.736f64; 82.634f64; 82.759f64; 82.771f64 ]
+
+:= p3_16_b () : array f64 = ;[ 82.669f64; 82.754f64; 82.674f64; 82.690f64; 82.690f64; 82.700f64 ]
+
+:= p3_16 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRID9.aa"; ms = append (p3_16_a ()) (p3_16_b ()) }
+
+:= p3_17_a () : array f64 = ;[ 61.490f64; 61.552f64; 61.527f64; 61.512f64; 61.555f64; 61.432f64 ]
+
+:= p3_17_b () : array f64 = ;[ 61.593f64; 61.522f64; 61.624f64; 61.708f64; 61.487f64; 61.569f64 ]
+
+:= p3_17 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRIDT"; ms = append (p3_17_a ()) (p3_17_b ()) }
+
+:= p3_18_a () : array f64 = ;[ 61.491f64; 61.488f64; 61.477f64; 61.622f64; 61.408f64; 61.481f64 ]
+
+:= p3_18_b () : array f64 = ;[ 61.618f64; 61.477f64; 61.495f64; 61.477f64; 61.476f64; 61.509f64 ]
+
+:= p3_18 () : acceptance::series =
+    { model = "s110M"; threads = "gpu"; arm = "GRIDT.aa"; ms = append (p3_18_a ()) (p3_18_b ()) }
+
+:= pod_3_part_1 () : list acceptance::series =
+    [ p3_1 (); p3_2 (); p3_3 (); p3_4 (); p3_5 (); p3_6 (); p3_7 (); p3_8 (); p3_9 (); p3_10 () ]
+
+:= pod_3_part_2 () : list acceptance::series =
+    [ p3_11 (); p3_12 (); p3_13 (); p3_14 (); p3_15 (); p3_16 (); p3_17 (); p3_18 () ]
+
+:= pod_3 () : list acceptance::series = listm::concat [ pod_3_part_1 (); pod_3_part_2 () ]
+
+:= roof_3_1 () : acceptance::roof =
+    {
+        model = "s15M"
+        threads = "gpu"
+        bytes = 60816028f64
+        bandwidth_gbps = 578.7f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roof_3_2 () : acceptance::roof =
+    {
+        model = "s42M"
+        threads = "gpu"
+        bytes = 167020572f64
+        bandwidth_gbps = 591.0f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roof_3_3 () : acceptance::roof =
+    {
+        model = "s110M"
+        threads = "gpu"
+        bytes = 438381596f64
+        bandwidth_gbps = 588.8f64
+        fraction = 0.3f64
+        tokens = 20f64
+    }
+
+:= roofs_3 () : list acceptance::roof = [ roof_3_1 (); roof_3_2 (); roof_3_3 () ]
+
+:= pods () : list (string * list acceptance::series) = [ "pod1", pod_1 (); "pod2", pod_2 (); "pod3", pod_3 () ]
+
+:= all_rows () : list acceptance::row =
+    pods () |> listm::map (\ (name, xs) => acceptance::series_rows name xs) |> listm::concat
+
+:= all_roofs () : list acceptance::roof = listm::concat [ roofs_1 (); roofs_2 (); roofs_3 () ]
+
+:= verdict_text (ours : string) : string =
+    acceptance::verdict_text ours [ "MP3"; "GRID9" ] (all_rows ()) (all_roofs ())
+
+:= expected_1 () : list string =
+    [ "CELL s15M t=gpu: TIE"; "  pods=3 aa=+0.1% margin=+3.0%" ]
+
+:= expected_2 () : list string =
+    [
+        "  roofline: 1100 tok/s vs 2854 needed (+30.0% of measured bandwidth) -> TIE"
+        "  vs MP3: n=36 z*100=523 hl=+411.1% ci99=[+399.3%, +425.7%] -> WON"
+    ]
+
+:= expected_3 () : list string =
+    [ "  vs GRID9: n=36 z*100=523 hl=+23.4% ci99=[+23.2%, +23.6%] -> WON"; "CELL s42M t=gpu: TIE" ]
+
+:= expected_4 () : list string =
+    [ "  pods=3 aa=+0.2% margin=+3.0%"; "  roofline: 606 tok/s vs 1061 needed (+30.0% of measured bandwidth) -> TIE" ]
+
+:= expected_5 () : list string =
+    [
+        "  vs MP3: n=36 z*100=523 hl=+320.3% ci99=[+315.8%, +326.3%] -> WON"
+        "  vs GRID9: n=36 z*100=523 hl=+25.7% ci99=[+25.5%, +25.9%] -> WON"
+    ]
+
+:= expected_6 () : list string =
+    [ "CELL s110M t=gpu: TIE"; "  pods=3 aa=+0.2% margin=+3.0%" ]
+
+:= expected_7 () : list string =
+    [
+        "  roofline: 324 tok/s vs 402 needed (+30.0% of measured bandwidth) -> TIE"
+        "  vs MP3: n=36 z*100=521 hl=+284.8% ci99=[+276.7%, +297.9%] -> WON"
+    ]
+
+:= expected_8 () : list string =
+    [ "  vs GRID9: n=36 z*100=466 hl=+34.4% ci99=[+34.0%, +34.6%] -> WON"; "ACCEPTANCE NOT-WON" ]
+
+:= expected_group_1 () : list string =
+    listm::concat [ expected_1 (); expected_2 (); expected_3 (); expected_4 (); expected_5 () ]
+
+:= expected_group_2 () : list string =
+    listm::concat [ expected_6 (); expected_7 (); expected_8 () ]
+
+:= ours_expected () : string =
+    sm'::concat_list "\n" (listm::concat [ expected_group_1 (); expected_group_2 () ])
+
+///> rust
+:# tiled_grid_forward_on_three_a40_pods_settles_by_the_rule =
+    verdict_text "GRIDT" |> _assert_eq (ours_expected ())

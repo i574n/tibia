@@ -1,0 +1,27 @@
+///- --package .
+:# es_gold_capguard_long static =
+    :< testing
+
+:< sm'_operators
+
+:= longer (n : i32) (b : curve::curve_plan) : curve::curve_plan = { b with last_generation = n }
+
+:= long_plan (n : i32) (w : es_validated::validated_plan) : es_validated::validated_plan =
+    { w with base = longer n w::base }
+
+:= generations_env () : i32 = es_gold_tie::seed_env "TIBIA_GENERATIONS" 16u32 |> conv
+
+:= run_long (v : es_validated::validated_plan) : () =
+    es_gold_capped::print_cap v
+    := first, last = es_gold_capped::seeds_env 113u32 124u32
+    es_gold_capguard::print_capguard_seeds v first last
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    run_long (long_plan (generations_env ()) (es_gold_wide::env_plan ()))
+    0i32
+
+///> c
+:# a_longer_plan_changes_only_the_generation_count =
+    := l = es_gold_capguard_long::long_plan 16 (es_gold_wide::wide_plan 9401u32 10401u32)
+    (l::base::last_generation, l::base::train_seeds, l::validation_count) |> _assert_eq (16, 64, 1000)

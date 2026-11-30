@@ -14,12 +14,32 @@
 
 :== signed_rank = { n : i32; z : f64; hl : f64; lo : f64; hi : f64 }
 
+:== cell = { model : string; threads : string; ours : string }
+
+:== roof = { model : string; threads : string; bytes : f64; bandwidth_gbps : f64; fraction : f64; tokens : f64 }
+
+:== evidence = { references : list string; rows : list row; roofs : list roof }
+
+:== series = { model : string; threads : string; arm : string; ms : array f64 }
+
+:= series_row (pod : string) (s : series) (i : i32) : row =
+    { pod = pod; model = s::model; threads = s::threads; turn = "" ++#? (i + 1i32); arm = s::arm; ms = index s::ms i }
+
+:~ ^ series_from (pod : string) (s : series) (i : i32) (acc : list row) : list row =
+    ? i < 0i32 ?> acc |: series_from pod s (i - 1i32) (series_row pod s i :: acc)
+
+:= series_rows (pod : string) (xs : list series) : list row =
+    xs |> listm::map (\ (s : series) => series_from pod s (length s::ms - 1i32) []) |> listm::concat
+
+:= with_ms (r : row) (ms : string) : option row =
+    ?= convert::parse_f64 ms ?|
+    | Some v => Some { r ?| ms = v }
+    | None => None
+
 := row_of (pod : string) (line : string) : option row =
     ?= sm'::split_list "\t" line ?|
     | model :: threads :: turn :: arm :: ms :: _ =>
-        ?= convert::parse_f64 ms ?|
-        | Some v => Some { pod = pod; model = model; threads = threads; turn = turn; arm = arm; ms = v }
-        | None => None
+        with_ms { pod = pod; model = model; threads = threads; turn = turn; arm = arm; ms = 0f64 } ms
     | _ => None
 
 := rows_of (pod : string) (text : string) : list row =
@@ -30,26 +50,27 @@
 := same_turn (a : row) (b : row) : bool =
     a::pod = b::pod && a::model = b::model && a::threads = b::threads && a::turn = b::turn
 
-:= in_cell (model : string) (threads : string) (r : row) : bool = r::model = model && r::threads = threads
+:= in_cell (c : cell) (r : row) : bool = r::model = c::model && r::threads = c::threads
 
-:= time_of (arm : string) (slot : row) (rows : list row) : option f64 =
-    rows
-    |> listm::fold
-        (\ (found : option f64) (r : row) =>
-            ?= found ?|
-            | Some _ => found
-            | None => ? r::arm = arm && same_turn slot r ?> Some r::ms |: None)
-        None
+:= is_ours (c : cell) (r : row) : bool = r::arm = c::ours && in_cell c r
 
-:= log_ratios (model : string) (threads : string) (ours : string) (other : string) (rows : list row) : list f64 =
-    rows
-    |> listm::fold
-        (\ (acc : list f64) (r : row) =>
-            ? r::arm = ours && in_cell model threads r
-            ?> ?= time_of other r rows ?| | Some t => log (t / r::ms) :: acc | None => acc
-            |: acc)
-        []
-    |> listm::rev
+:= first_time (arm : string) (slot : row) (found : option f64) (r : row) : option f64 =
+    ?= found ?|
+    | Some _ => found
+    | None => ? r::arm = arm && same_turn slot r ?> Some r::ms |: None
+
+:= time_of (arm : string) (slot : row) (rows : list row) : option f64 = listm::fold (first_time arm slot) None rows
+
+:= ratio_to (other : string) (rows : list row) (acc : list f64) (r : row) : list f64 =
+    ?= time_of other r rows ?|
+    | Some t => log (t / r::ms) :: acc
+    | None => acc
+
+:= ratio_add (c : cell) (other : string) (rows : list row) (acc : list f64) (r : row) : list f64 =
+    ? is_ours c r ?> ratio_to other rows acc r |: acc
+
+:= log_ratios (c : cell) (other : string) (rows : list row) : list f64 =
+    rows |> listm::fold (ratio_add c other rows) [] |> listm::rev
 
 :~ ^ insert_sorted (value : f64) (xs : list f64) : list f64 =
     ?= xs ?|
@@ -79,17 +100,23 @@
 
 := positive_weight (s : f64) (x : f64) : f64 = ? x > 0f64 ?> s + 1f64 |: ? x = 0f64 ?> s + 0.5f64 |: s
 
-:= signed_rank_of (d : list f64) : signed_rank =
-    := n = listm::length d
-    := w = sorted (walsh_all d [])
-    := m = listm::length w
-    := nf : f64 = conv n
-    := mu = nf * (nf + 1f64) / 4f64
-    := sigma = sqrt (nf * (nf + 1f64) * (2f64 * nf + 1f64) / 24f64)
+:= rank_mean (nf : f64) : f64 = nf * (nf + 1f64) / 4f64
+
+:= rank_sigma (nf : f64) : f64 = sqrt (nf * (nf + 1f64) * (2f64 * nf + 1f64) / 24f64)
+
+:= cut_index (mu : f64) (sigma : f64) : i32 =
     := cut = mu - 2.576f64 * sigma
-    := k : i32 = ? cut > 0f64 ?> conv cut |: 0i32
+    ? cut > 0f64 ?> conv cut |: 0i32
+
+:= rank_from (n : i32) (w : list f64) (mu : f64) (sigma : f64) : signed_rank =
+    := k = cut_index mu sigma
     := plus = listm::fold positive_weight 0f64 w
-    { n = n; z = (plus - mu) / sigma; hl = median_of w; lo = nth k w; hi = nth (m - 1i32 - k) w }
+    { n = n; z = (plus - mu) / sigma; hl = median_of w; lo = nth k w; hi = nth (listm::length w - 1i32 - k) w }
+
+:= signed_rank_of (d : list f64) : signed_rank =
+    := n : i32 = listm::length d
+    := nf : f64 = conv n
+    rank_from n (sorted (walsh_all d [])) (rank_mean nf) (rank_sigma nf)
 
 := least_pairs () : i32 = 36i32
 
@@ -129,137 +156,138 @@
 
 := distinct_add (xs : list string) (x : string) : list string = ? listm::exists' (\ y => y = x) xs ?> xs |: x :: xs
 
-:= pods_in (model : string) (threads : string) (ours : string) (rows : list row) : i32 =
-    rows
-    |> listm::fold \ (acc : list string) (r : row) =>
-            ? r::arm = ours && in_cell model threads r
-            ?> distinct_add acc r::pod
-            |: acc
-        []
-    |> listm::length
+:= pod_add (c : cell) (acc : list string) (r : row) : list string = ? is_ours c r ?> distinct_add acc r::pod |: acc
 
-:= aa_spread (model : string) (threads : string) (ours : string) (rows : list row) : option f64 =
-    := d = log_ratios model threads ours (twin_of ours) rows |> listm::map abs
+:= pods_in (c : cell) (rows : list row) : i32 = rows |> listm::fold (pod_add c) [] |> listm::length
+
+:= aa_spread (c : cell) (rows : list row) : option f64 =
+    := d = log_ratios c (twin_of c::ours) rows |> listm::map abs
     ? listm::length d = 0i32 ?> None |: Some (median_of (sorted d))
 
-:= present_refs
-    (model : string) (threads : string) (ours : string) (rows : list row) (references : list string)
-    : list string
-    =
-    references
-    |> listm::fold
-        (\ (acc : list string) (r : string) =>
-            ? listm::length (log_ratios model threads ours r rows) > 0i32 ?> r :: acc |: acc)
-        []
-    |> listm::rev
+:= ref_add (c : cell) (rows : list row) (acc : list string) (r : string) : list string =
+    ? listm::length (log_ratios c r rows) > 0i32 ?> r :: acc |: acc
 
-:= against
-    (model : string) (threads : string) (ours : string) (margin : f64) (rows : list row) (reference : string)
-    : verdict * string
-    =
-    := t = signed_rank_of (log_ratios model threads ours reference rows)
-    := v = judged margin t
+:= present_refs (c : cell) (rows : list row) (references : list string) : list string =
+    references |> listm::fold (ref_add c rows) [] |> listm::rev
+
+:= rank_head (reference : string) (t : signed_rank) : string =
     := z100 : i32 = conv (t::z * 100f64)
-    := head = "  vs " ++# reference ++# ": n=" ++#? t::n ++# " z*100=" ++#? z100 ++# " hl=" ++# gain t::hl
-    v, head ++# " ci99=[" ++# gain t::lo ++# ", " ++# gain t::hi ++# "] -> " ++# verdict_name v
+    "  vs " ++# reference ++# ": n=" ++#? t::n ++# " z*100=" ++#? z100 ++# " hl=" ++# gain t::hl
 
-:== roof = { model : string; threads : string; bytes : f64; bandwidth_gbps : f64; fraction : f64; tokens : f64 }
+:= rank_line (reference : string) (t : signed_rank) (v : verdict) : string =
+    rank_head reference t ++# " ci99=[" ++# gain t::lo ++# ", " ++# gain t::hi ++# "] -> " ++# verdict_name v
+
+:= against (c : cell) (margin : f64) (rows : list row) (reference : string) : verdict * string =
+    := t = signed_rank_of (log_ratios c reference rows)
+    := v = judged margin t
+    v, rank_line reference t v
+
+:= parsed_four (a : string) (b : string) (c : string) (d : string) : option (f64 * f64 * f64 * f64) =
+    ?= convert::parse_f64 a, convert::parse_f64 b, convert::parse_f64 c, convert::parse_f64 d ?|
+    | Some w, Some x, Some y, Some z => Some (w, x, y, z)
+    | _ => None
+
+:= roof_from (model : string) (threads : string) (nums : option (f64 * f64 * f64 * f64)) : option roof =
+    ?= nums ?|
+    | Some (b, w, f, n) =>
+        Some { model = model; threads = threads; bytes = b; bandwidth_gbps = w; fraction = f; tokens = n }
+    | None => None
 
 := roof_of (line : string) : option roof =
     ?= sm'::split_list "\t" line ?|
     | tag :: model :: threads :: bytes :: bw :: fraction :: tokens :: _ =>
-        ?=
-            tag = "roofline",
-            convert::parse_f64 bytes,
-            convert::parse_f64 bw,
-            convert::parse_f64 fraction,
-            convert::parse_f64 tokens
-        ?|
-        | true, Some b, Some w, Some f, Some n =>
-            Some { model = model; threads = threads; bytes = b; bandwidth_gbps = w; fraction = f; tokens = n }
-        | _ => None
+        ? tag = "roofline" ?> roof_from model threads (parsed_four bytes bw fraction tokens) |: None
     | _ => None
 
 := roofs_of (text : string) : list roof =
     sm'::split_list "\n" text
     |> listm::fold (\ (acc : list roof) (line : string) => ?= roof_of line ?| | Some r => r :: acc | None => acc) []
 
-:= roof_for (model : string) (threads : string) (roofs : list roof) : option roof =
-    roofs
-    |> listm::fold \ (acc : option roof) (r : roof) =>
-            ? r::model = model && r::threads = threads
-            ?> Some r
-            |: acc
-        None
+:= roof_add (c : cell) (acc : option roof) (r : roof) : option roof =
+    ? r::model = c::model && r::threads = c::threads ?> Some r |: acc
 
-:= ours_median_ms (model : string) (threads : string) (ours : string) (rows : list row) : f64 =
-    rows
-    |> listm::fold \ (acc : list f64) (x : row) =>
-            ? x::arm = ours && in_cell model threads x
-            ?> x::ms :: acc
-            |: acc
-        []
-    |> sorted
-    |> median_of
+:= roof_for (c : cell) (roofs : list roof) : option roof = listm::fold (roof_add c) None roofs
 
-:= roofline_check
-    (model : string) (threads : string) (ours : string) (rows : list row) (roofs : list roof)
-    : verdict * string
-    =
-    ?= roof_for model threads roofs ?|
+:= ms_add (c : cell) (acc : list f64) (x : row) : list f64 = ? is_ours c x ?> x::ms :: acc |: acc
+
+:= ours_median_ms (c : cell) (rows : list row) : f64 = rows |> listm::fold (ms_add c) [] |> sorted |> median_of
+
+:= roof_line (got : i32) (need : i32) (fraction : f64) (v : verdict) : string =
+    := need_text = " needed (" ++# percent fraction ++# " of measured bandwidth) -> " ++# verdict_name v
+    "  roofline: " ++#? got ++# " tok/s vs " ++#? need ++# need_text
+
+:= tokens_per_s (c : cell) (rows : list row) (r : roof) : f64 = r::tokens * 1000f64 / ours_median_ms c rows
+
+:= target_of (r : roof) : f64 = r::fraction * r::bandwidth_gbps * 1000000000f64 / r::bytes
+
+:= roof_verdict (c : cell) (rows : list row) (r : roof) : verdict * string =
+    := tok_s = tokens_per_s c rows r
+    := target = target_of r
+    := v = ? tok_s >= target ?> Won |: Tie
+    v, roof_line (conv tok_s) (conv target) r::fraction v
+
+:= roofline_check (c : cell) (rows : list row) (roofs : list roof) : verdict * string =
+    ?= roof_for c roofs ?|
     | None => Void, "  VOID: no roofline row (rule part 6) for this cell"
-    | Some r =>
-        := tok_s = r::tokens * 1000f64 / ours_median_ms model threads ours rows
-        := target = r::fraction * r::bandwidth_gbps * 1000000000f64 / r::bytes
-        := got : i32 = conv tok_s
-        := need : i32 = conv target
-        := v = ? tok_s >= target ?> Won |: Tie
-        v,
-        "  roofline: "
-        ++#? got
-        ++# " tok/s vs "
-        ++#? need
-        ++# " needed ("
-        ++# percent r::fraction
-        ++# " of measured bandwidth) -> "
-        ++# verdict_name v
+    | Some r => roof_verdict c rows r
 
-:= cell_verdict
-    (model : string) (threads : string) (ours : string) (references : list string) (rows : list row) (roofs : list roof)
-    : verdict * list string
-    =
-    := pods = pods_in model threads ours rows
-    ?= aa_spread model threads ours rows ?|
-    | None => Void, [ "  VOID: no A/A twin rows for " ++# twin_of ours ]
-    | Some aa =>
-        := margin = margin_of aa
-        := head = "  pods=" ++#? pods ++# " aa=" ++# gain aa ++# " margin=" ++# gain margin
-        := present = present_refs model threads ours rows references
-        := judged_refs = present |> listm::map (against model threads ours margin rows)
-        := roof_v, roof_line = roofline_check model threads ours rows roofs
-        := base = ? pods < least_pods () || listm::length present = 0i32 ?> Void |: roof_v
-        := v = judged_refs |> listm::fold (\ acc (x, _) => combined acc x) base
-        v, head :: roof_line :: listm::map (\ (_, line) => line) judged_refs
+:= cell_head (pods : i32) (aa : f64) : string =
+    "  pods=" ++#? pods ++# " aa=" ++# gain aa ++# " margin=" ++# gain (margin_of aa)
 
-:= cell_add (acc : list (string * string)) (r : row) : list (string * string) =
-    ? listm::exists' (\ (m, t) => m = r::model && t = r::threads) acc ?> acc |: (r::model, r::threads) :: acc
+:= refs_judged (c : cell) (e : evidence) (aa : f64) : list (verdict * string) =
+    listm::map (against c (margin_of aa) e::rows) (present_refs c e::rows e::references)
 
-:= cells_of (ours : string) (rows : list row) : list (string * string) =
+:= folded (base : verdict) (judged_refs : list (verdict * string)) : verdict =
+    listm::fold (\ acc (x, _) => combined acc x) base judged_refs
+
+:= cell_base (c : cell) (e : evidence) (judged_refs : list (verdict * string)) (roof_v : verdict) : verdict =
+    ? pods_in c e::rows < least_pods () || listm::length judged_refs = 0i32 ?> Void |: roof_v
+
+:= judged_lines (refs : list (verdict * string)) : list string = listm::map (\ (_, line) => line) refs
+
+:= cell_lines (c : cell) (e : evidence) (aa : f64) (roof_text : string) (refs : list (verdict * string)) : list string =
+    cell_head (pods_in c e::rows) aa :: roof_text :: judged_lines refs
+
+:= spread_verdict (c : cell) (e : evidence) (aa : f64) : verdict * list string =
+    := refs = refs_judged c e aa
+    := roof_v, roof_text = roofline_check c e::rows e::roofs
+    folded (cell_base c e refs roof_v) refs, cell_lines c e aa roof_text refs
+
+:= cell_verdict (c : cell) (e : evidence) : verdict * list string =
+    ?= aa_spread c e::rows ?|
+    | None => Void, [ "  VOID: no A/A twin rows for " ++# twin_of c::ours ]
+    | Some aa => spread_verdict c e aa
+
+:= same_cell (r : row) (c : cell) : bool = c::model = r::model && c::threads = r::threads
+
+:= cell_add (acc : list cell) (r : row) : list cell =
+    ? listm::exists' (same_cell r) acc ?> acc |: { model = r::model; threads = r::threads; ours = r::arm } :: acc
+
+:= cells_of (ours : string) (rows : list row) : list cell =
     rows |> listm::fold (\ acc (r : row) => ? r::arm = ours ?> cell_add acc r |: acc) [] |> listm::rev
 
+:= cell_title (c : cell) (v : verdict) : string =
+    "CELL " ++# c::model ++# " t=" ++# c::threads ++# ": " ++# verdict_name v
+
+:= add_cell (e : evidence) (state : verdict * list string) (c : cell) : verdict * list string =
+    := acc, lines = state
+    := v, detail = cell_verdict c e
+    combined acc v, listm::append lines (cell_title c v :: detail)
+
+:= report_with (ours : string) (e : evidence) : verdict * list string =
+    cells_of ours e::rows |> listm::fold (add_cell e) (Won, [])
+
 := report (ours : string) (references : list string) (rows : list row) (roofs : list roof) : verdict * list string =
-    cells_of ours rows
-    |> listm::fold \ (acc, lines) (model, threads) =>
-            := v, detail = cell_verdict model threads ours references rows roofs
-            combined acc v,
-            listm::append lines (("CELL " ++# model ++# " t=" ++# threads ++# ": " ++# verdict_name v) :: detail)
-        (Won, [])
+    report_with ours { references = references; rows = rows; roofs = roofs }
 
 := rows_of_files (paths : list string) : list row =
     paths |> listm::fold (\ acc path => listm::append acc (rows_of path (file_system::read_text_lf path))) []
 
 := roofs_of_files (paths : list string) : list roof =
     paths |> listm::fold (\ acc path => listm::append acc (roofs_of (file_system::read_text_lf path))) []
+
+:= evidence_of (references : string) (paths : list string) : evidence =
+    { references = sm'::split_list "," references; rows = rows_of_files paths; roofs = roofs_of_files paths }
 
 := program_path (arg : string) : bool = sm'::contains "/" arg || sm'::contains "\\" arg || sm'::contains ".exe" arg
 
@@ -268,13 +296,21 @@
     | first :: rest => ? program_path first ?> rest |: args
     | [] => []
 
+:= overall_line (v : verdict) : string = "ACCEPTANCE " ++# (? verdict_name v = "WON" ?> "WON" |: "NOT-WON")
+
+:= verdict_text (ours : string) (references : list string) (rows : list row) (roofs : list roof) : string =
+    := v, lines = report ours references rows roofs
+    sm'::concat_list "\n" lines ++# "\n" ++# overall_line v
+
+:= run (ours : string) (references : string) (paths : list string) : i32 =
+    := overall, lines = report_with ours (evidence_of references paths)
+    lines |> listm::iter console::write_line
+    console::write_line (overall_line overall)
+    0i32
+
 := main () =
     ?= after_program (env::command_line_arguments ()) ?|
-    | ours :: references :: paths =>
-        := overall, lines = report ours (sm'::split_list "," references) (rows_of_files paths) (roofs_of_files paths)
-        lines |> listm::iter console::write_line
-        console::write_line ("ACCEPTANCE " ++# (? verdict_name overall = "WON" ?> "WON" |: "NOT-WON"))
-        0i32
+    | ours :: references :: paths => run ours references paths
     | _ =>
         console::write_line "usage: acceptance <ours> <ref,ref,...> <rows.tsv per pod or roofline.tsv>..."
         2i32
@@ -297,15 +333,20 @@
         ref_ms
         (acc ++# turn_lines turn ref_ms)
 
+:= tsv_text (ref_ms : f64) : string =
+    "model\tthreads\tround\tarm\twall_ms\tmaxrss_kb\n" ++# synthetic_from 0i32 ref_ms ""
+
 := three_pods (ref_ms : f64) : list row =
-    := text = "model\tthreads\tround\tarm\twall_ms\tmaxrss_kb\n" ++# synthetic_from 0i32 ref_ms ""
+    := text = tsv_text ref_ms
     listm::append (rows_of "a" text) (listm::append (rows_of "b" text) (rows_of "c" text))
 
 := roofline_text (bandwidth_gbps : string) : string =
     "roofline\ts15\t1\t1000000\t" ++# bandwidth_gbps ++# "\t0.5\t256\n"
 
-:= verdict_for (ref_ms : f64) (roof_text : string) : string =
-    ?= report "OURS" [ "REF" ] (three_pods ref_ms) (roofs_of roof_text) ?| | v, _ => verdict_name v
+:= named_verdict (references : list string) (rows : list row) (roof_text : string) : string =
+    ?= report "OURS" references rows (roofs_of roof_text) ?| | v, _ => verdict_name v
+
+:= verdict_for (ref_ms : f64) (roof_text : string) : string = named_verdict [ "REF" ] (three_pods ref_ms) roof_text
 
 := overall_for (ref_ms : f64) : string = verdict_for ref_ms (roofline_text "2")
 
@@ -329,9 +370,7 @@
 
 ///> rust
 :# one_pod_is_void_whatever_the_lead =
-    := text = "model\tthreads\tround\tarm\twall_ms\tmaxrss_kb\n" ++# synthetic_from 0i32 150f64 ""
-    ?= report "OURS" [ "REF" ] (rows_of "a" text) (roofs_of (roofline_text "2")) ?|
-    | v, _ => verdict_name v |> _assert_eq "VOID"
+    named_verdict [ "REF" ] (rows_of "a" (tsv_text 150f64)) (roofline_text "2") |> _assert_eq "VOID"
 
 ///> rust
 :# a_lead_below_the_bandwidth_target_is_not_won =
@@ -348,5 +387,4 @@
 
 ///> rust
 :# a_reference_absent_from_a_cell_is_skipped_not_void =
-    ?= report "OURS" [ "REF"; "ABSENT" ] (three_pods 120f64) (roofs_of (roofline_text "2")) ?|
-    | v, _ => verdict_name v |> _assert_eq "WON"
+    named_verdict [ "REF"; "ABSENT" ] (three_pods 120f64) (roofline_text "2") |> _assert_eq "WON"

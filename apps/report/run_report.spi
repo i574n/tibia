@@ -4,8 +4,7 @@
 
 :< sm'_operators
 
-:= escaped (text : string) : string =
-    text |> sm'::replace "&" "&amp;" |> sm'::replace "<" "&lt;" |> sm'::replace ">" "&gt;"
+:= escaped (text : string) : string = markup::markup_text (markup::escape text)
 
 := base_name (path : string) : string =
     := cut = sm'::last_index_of "/" path + 1
@@ -43,15 +42,23 @@
 
 ///> rust
 :# absolute_paths_keep_only_their_file_name =
-    (path_free "C:\\home\\git\\tibia\\target\\spiral-wgsl.exe", path_free "/root/x/y.tsv", path_free "dxc")
+    (
+        run_report::path_free "C:\\home\\git\\tibia\\target\\spiral-wgsl.exe",
+        run_report::path_free "/root/x/y.tsv",
+        run_report::path_free "dxc"
+    )
     |> _assert_eq ("spiral-wgsl.exe", "y.tsv", "dxc")
 
 ///> rust
 :# a_tsv_renders_one_header_row_and_one_body_row_per_line =
-    table_html "/ci/f.tsv" "a\tb\nc\td\n"
+    run_report::table_html "/ci/f.tsv" "a\tb\nc\td\n"
     |> _assert_eq
         "<table><caption>f.tsv</caption>\n<tr><th>a</th><th>b</th></tr>\n<tr><td>c</td><td>d</td></tr>\n</table>"
 
 ///> rust
 :# markup_in_a_cell_is_escaped =
-    cell_html "td" "a<b & c>d" |> _assert_eq "<td>a&lt;b &amp; c&gt;d</td>"
+    run_report::cell_html "td" "a<b & c>d" |> _assert_eq "<td>a&lt;b &amp; c&gt;d</td>"
+
+///> rust
+:# a_quote_in_a_cell_is_escaped_by_the_lib =
+    run_report::cell_html "td" "say \"hi\"" |> _assert_eq "<td>say &quot;hi&quot;</td>"

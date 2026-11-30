@@ -7,7 +7,6 @@
 := heal_cooldown_ms () : i32 = 1000
 := swing_ms () : i32 = 2000
 := step_ms () : i32 = 650
-:= tick_ms () : i32 = 100
 := cornered_report_every () : i32 = 50
 
 :== plan = { heal_below : i32; strike_above : i32; retreat_at : i32; kite_at : i32; order : policy::targeting }
@@ -486,7 +485,7 @@
 :~ ^ ticked (a : arena) (t : counts) (k : clocks) : () =
     ?= outcome_of_tick a t k ?|
     | None => ()
-    | Some (t, k) => continued a t \ () => client::after (tick_ms ()) (\ () => ticked a t k)
+    | Some (t, k) => continued a t \ () => client::next_tick (\ () => ticked a t k)
 
 := tick (a : arena) (first : counts) (first_clocks : clocks) : () = ticked a first first_clocks
 

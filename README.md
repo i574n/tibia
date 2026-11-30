@@ -184,7 +184,7 @@ Since then the parity layer ends the protection for every competitor at login, s
 ran about 5% high (PR-11: 14.4, 69). Since 2026-10-20 that scenario has its own bundle, `mirroring_the_current_arena`:
 on top of it, monsters re-path only on their think (Canary `Creature::onThink`, `following_on_think`) and swing only on
 their attack rounds, losing a round spent out of reach (`Monster::canUseSpell`, `meleeing_on_canary_rounds`). Chosen
-overnight by a rule written before measuring, it cut the misfit over PR-11, PR-12 and PR-15 from a sum of squared t of
+by a rule written before measuring, it cut the misfit over PR-11, PR-12 and PR-15 from a sum of squared t of
 36.9 to 12.6 (rules 14.63 vs 14.42 live). On 40 fresh runs (PR-16, 2026-10-21) it holds for the rules policy
 (14.35 live vs 14.63, t -0.43) but not for the retreat policy (12.45 live vs 13.74, t -2.39): the model's retreat steps
 more and strikes less than the live one (94.7 s vs 87.4 s per clear), the same bias it showed in sample. The cause was
@@ -198,7 +198,7 @@ more server-and-client facts close the retreat step gap (20.6 steps per clear do
 knight step by Canary's formula on the map's own ground speed
 (`stepping_by_canary_formula`; the scaled grass step had turned a cyclops's 700 ms into 800 on the 100 ms tick), and the
 knight acts on what the client saw a tick earlier (`seeing_a_tick_late`), so a cyclops can take the last free tile
-beside it first. All of this was fitted in sample overnight under rules written before each measurement
+beside it first. All of this was fitted in sample under rules written before each measurement
 (BENCHMARK, PR-16 rows), and it holds on fresh clears: PR-17 (2026-10-21, 40 runs) gave rules 13.90 against 14.55
 (t -0.87) and retreat 13.25 against 12.81 (t 0.74).
 

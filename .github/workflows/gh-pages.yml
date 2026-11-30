@@ -79,6 +79,17 @@ jobs:
       - run: pwsh scripts/publish.ps1
         if: ${{ !cancelled() && contains(matrix.os, 'ubuntu') }}
 
+      - id: run-report
+        if: ${{ !cancelled() && contains(matrix.os, 'ubuntu') }}
+        run: |
+          bin="${SPIRAL_BIN_CACHE_DIR:-$HOME/.cache/spiral-bin}"; out="dist/runs/${{ github.run_id }}"
+          mkdir -p "$out" target/report
+          export SPIRAL_COMPILER_PACKAGE_DIR="$PWD/deps/spiral/deps/The-Spiral-Language/VS Code Plugin"
+          compiler="$bin/bin/single-flight/SpiralCompiler/Release/net11.0/SpiralCompiler.dll"
+          "$bin/toolchains/dotnet/dotnet" "$compiler" --backend Rust apps/report/run_report.spi target/report/report.rs
+          rustc --edition 2024 -O -A warnings -o target/report/report target/report/report.rs
+          target/report/report target/ci-metrics/*.tsv > "$out/index.html"
+
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:

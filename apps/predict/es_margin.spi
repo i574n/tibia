@@ -1,0 +1,15 @@
+///- --package .
+:# es_margin static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:= margin_plan () : curve::curve_plan =
+    { heldout_first = 4601; heldout_count = 200; train_seeds = 32; last_generation = 8; train_margin_percent = 97 }
+
+:= main () : i32 =
+    curve::header ()
+    curve::fixed_rows (margin_plan ())
+    curve::print_arm_seeds (margin_plan ()) "es_student_margin97" (bc_student::student_weights ()) 1u32 8u32
+    0i32

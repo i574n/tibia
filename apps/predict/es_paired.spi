@@ -1,0 +1,59 @@
+///- --package .
+:# es_paired static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:== paired = { wins : i32; losses : i32; mine_ms : i64; theirs_ms : i64 }
+
+:= the_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 5401; heldout_count = 200; train_seeds = 32; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 5601; validation_count = 100 }
+
+:= seed_ms (t : tactic) (seed : u32) : i32 = (clear_ledger_of (lanes::spot ()) t seed 1)::clear_ms
+
+:= no_pairs () : paired = { wins = 0; losses = 0; mine_ms = 0i64; theirs_ms = 0i64 }
+
+:= win_loss (mine : i32) (theirs : i32) : i32 * i32 = ? mine < theirs ?> 1, 0 |: ? mine > theirs ?> 0, 1 |: 0, 0
+
+:= tallied (p : paired) (mine : i32) (theirs : i32) : paired =
+    := won, lost = win_loss mine theirs
+    := counted = { p ?| wins = p::wins + won; losses = p::losses + lost }
+    { counted ?| mine_ms = p::mine_ms + conv mine; theirs_ms = p::theirs_ms + conv theirs }
+
+:~ ^ paired_from (mine : tactic) (theirs : tactic) (seed : u32) (last : u32) (p : paired) : paired =
+    ? seed > last
+    ?> p
+    |: paired_from mine theirs (seed + 1u32) last (tallied p (seed_ms mine seed) (seed_ms theirs seed))
+
+:= paired_on (q : es_validated::validated_plan) (mine : tactic) (theirs : tactic) : paired =
+    paired_from mine theirs q::base::heldout_first
+        (q::base::heldout_first + conv q::base::heldout_count - 1u32)
+        (no_pairs ())
+
+:= paired_row (seed : u32) (at : i32) (p : paired) : string =
+    := counts = "es_student_paired\t" ++#? seed ++# "\t" ++#? at ++# "\t" ++#? p::wins ++# "\t" ++#? p::losses
+    counts ++# "\t" ++#? p::mine_ms ++# "\t" ++#? p::theirs_ms
+
+:= student () : tactic = curve::indep (bc_student::student_weights ())
+
+:= print_paired (q : es_validated::validated_plan) (seed : u32) : () =
+    := p, _ = es_validated::search_from q (bc_student::student_weights ()) seed
+    console::write_line (paired_row seed p::at (paired_on q (curve::indep p::w) (student ())))
+
+:~ ^ print_paired_seeds (q : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_paired q seed
+        print_paired_seeds q (seed + 1u32) last
+
+:= main () : i32 =
+    console::write_line "arm\tsearch_seed\tchosen_generation\twins\tlosses\tcandidate_ms_sum\tstudent_ms_sum"
+    print_paired_seeds (the_plan ()) 17u32 24u32
+    0i32
+
+///> c
+:# a_faster_clear_is_a_win_and_a_slower_one_a_loss =
+    := p = tallied (tallied (tallied (no_pairs ()) 90 100) 110 100) 100 100
+    (p::wins, p::losses, p::mine_ms, p::theirs_ms) |> _assert_eq (1i32, 1i32, 300i64, 300i64)

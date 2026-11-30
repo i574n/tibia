@@ -1,0 +1,38 @@
+///- --package .
+:< sm'_operators
+:< hunting_pack
+
+:= wide_base (heldout_first : u32) : curve::curve_plan =
+    { heldout_first = heldout_first; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+
+:= wide_plan (validation_first : u32) (heldout_first : u32) : es_validated::validated_plan =
+    { base = wide_base heldout_first; validation_first = validation_first; validation_count = 1000 }
+
+:= picked (q : es_validated::validated_plan) (seed : u32) : es_gold_tie::tie_pick =
+    es_gold_tie::tie_search_from es_gold_tie::LeadGold q (bc_student::student_weights ()) seed
+
+:= heldout_of (seed : u32) (p : es_gold_tie::tie_pick) : es_tail_diagnosis::evaluated =
+    { set = "heldout"; search_seed = seed; at = p::at; mine = curve::indep p::w }
+
+:= print_heldout (q : es_validated::validated_plan) (seed : u32) (p : es_gold_tie::tie_pick) : () =
+    es_tail_diagnosis::print_block (heldout_of seed p) q::base::heldout_first q::base::heldout_count
+
+:= print_wide_seed (q : es_validated::validated_plan) (seed : u32) : () =
+    := p = picked q seed
+    console::write_line (es_paired_gold::both_text q seed (es_gold_tie::as_pick p))
+    print_heldout q seed p
+
+:~ ^ print_wide_seeds (q : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_wide_seed q seed
+        print_wide_seeds q (seed + 1u32) last
+
+:= env_plan () : es_validated::validated_plan =
+    := v = es_gold_tie::seed_env "TIBIA_VALIDATION_FIRST" 9401u32
+    wide_plan v (es_gold_tie::seed_env "TIBIA_HELDOUT_FIRST" 10401u32)
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    := first = es_gold_tie::seed_env "TIBIA_SEED_FIRST" 89u32
+    print_wide_seeds (env_plan ()) first (es_gold_tie::seed_env "TIBIA_SEED_LAST" 96u32)
+    0i32

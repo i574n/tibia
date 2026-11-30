@@ -5,8 +5,6 @@
 :< sm'_operators
 := health_potion () : i32 = 266
 := step_ms () : i32 = 650
-:= tick_ms () : i32 = 100
-
 :| move =
     | Drink
     | Engage
@@ -160,7 +158,7 @@
 
 :~ ^ ticked (a : arena) (t : counts) (next_step_at : i32) : () =
     ?= tick_outcome a t next_step_at ?|
-    | Some (t, next_step_at) => continued a t \ () => client::after (tick_ms ()) (\ () => ticked a t next_step_at)
+    | Some (t, next_step_at) => continued a t \ () => client::next_tick (\ () => ticked a t next_step_at)
     | None => ()
 
 := tick (a : arena) (first : counts) : () = ticked a first 0
@@ -201,8 +199,10 @@
 := arena_for (r : run) (start_experience : i32) : arena =
     { pace = scoreboard::pace_from_environment start_experience r::started_at; engaged = r::engaged }
 
+:= described_spot () = gauge::described (client::player_spot ())
+
 := random_started (r : run) (experience : i32) : () =
-    := at, ms = gauge::described (client::player_spot ()), tick_ms ()
+    := at, ms = described_spot (), client::tick_ms ()
     gauge::note (start_line at ms)
     gauge::stored r::started_at (client::now_ms ())
     tick (arena_for r experience) (scoreboard::empty ())

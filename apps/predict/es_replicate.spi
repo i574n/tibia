@@ -1,0 +1,18 @@
+///- --package .
+:# es_replicate static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:= replicate_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 5201; heldout_count = 200; train_seeds = 32; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 5101; validation_count = 100 }
+
+:= main () : i32 =
+    := v = replicate_plan ()
+    console::write_line "arm\tgenerations\tsearch_seed\theldout_score\tclears_spent\tchosen_generation"
+    curve::fixed_rows v::base
+    es_validated::print_validated_seeds v 9u32 16u32
+    0i32

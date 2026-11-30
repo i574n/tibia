@@ -985,7 +985,7 @@
 := respawn_check_until (f : foe) : i32 =
     f::respawn::returns_at - canary_unblockable_spawn_delay_ms () + canary_spawn_check_ms ()
 
-:~ foe_respawns (t : turn) (k : foe_kind) (f : foe) (p : pack) : pack =
+:= foe_respawns (t : turn) (k : foe_kind) (f : foe) (p : pack) : pack =
     := fresh = fresh_foe k f::spawn
     with_slot t::index { fresh ?| respawn = { (fresh::respawn) ?| check_until = respawn_check_until f } } p
 
@@ -1059,7 +1059,7 @@
         next_step_at = t::now + player_think_ms () + foe_step_ms t s f
     }
 
-:~ foe_acquires (t : turn) (s : foe_stats) (f : foe) (p : pack) : pack =
+:= foe_acquires (t : turn) (s : foe_stats) (f : foe) (p : pack) : pack =
     ? thinks_now t::seed t::index t::now ?> with_slot t::index (acquired_foe t s f) p |: p
 
 := follows_later (t : turn) (f : foe) : bool =
@@ -1101,7 +1101,7 @@
     ?> foe_dances_at_target t f p
     |: foe_tracks t s f p
 
-:~ foe_moves_live (t : turn) (k : foe_kind) (s : foe_stats) (f : foe) (p : pack) : pack =
+:= foe_moves_live (t : turn) (k : foe_kind) (s : foe_stats) (f : foe) (p : pack) : pack =
     ? t::now < f::next_step_at
     ?> p
     |? vitality::health f::life <= s::run_health
@@ -2152,14 +2152,7 @@
 
 :~ knight_turn_shared (b : beat) (t : tactic) (p : pack) : pack = knight_turn_inline b t p
 
-:= knight_turn (b : beat) (t : tactic) (p : pack) : pack =
-    := shared = \ () => knight_turn_shared b t p : pack
-    backend_switch {
-        C = shared
-        Rust = shared
-        Wgsl = \ () => knight_turn_inline b t p : pack
-        Zig = shared
-    }
+:= knight_turn (b : beat) (t : tactic) (p : pack) : pack = knight_turn_shared b t p
 
 := late_entry_ms (index : i32) : i32 =
     ? index = 5 ?> 1193 |? index = 6 ?> 1318 |? index = 7 ?> 2346 |? index = 8 ?> 1847 |: 1520

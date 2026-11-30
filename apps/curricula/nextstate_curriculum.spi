@@ -4,6 +4,7 @@
 
 :< sm'_operators
 :< keyed_rng
+:< hunt_sim
 
 :| family =
     | Movement
@@ -35,18 +36,19 @@
         | StepCount i => 8000000u32 + i
         | Damage i => 9000000u32 + i
 
-:== curriculum_row =
-    {
-        id : u32
-        split : split
-        family : family
-        seed : u32
-        tick : i32
-        actions : list action
-        state : hunt_sim::hunt
-        expected : hunt_sim::hunt
-        agreed : bool
-    }
+:== draw_at = { salt : u32; id : u32 }
+
+:== episode = { foe : foe_kind; seed : u32 }
+
+:== window = { from : i32; limit : i32 }
+
+:== chase = { want : hunt -> bool; choice : policy }
+
+:== row_key = { id : u32; split : split; family : family }
+
+:== row_start = { seed : u32; tick : i32; actions : list action }
+
+:== curriculum_row = { key : row_key; start : row_start; state : hunt; expected : hunt; agreed : bool }
 
 := is_heldout (sp : split) : bool =
     ?= sp ?|
@@ -58,152 +60,137 @@
     | Sequence => !+
     | _ => !-
 
-:= pick (salt : u32) (id : u32) (low : u32) (high : u32) (purpose : curriculum_draw) : u32 =
-    keyed_rng::roll_between low high (
-        keyed_rng::roll_key (keyed_rng::seed salt) (keyed_rng::tick id) (keyed_rng::entity 9u32) purpose
-    )
+:= draw_key (d : draw_at) (purpose : curriculum_draw) : keyed_rng::roll_key curriculum_draw =
+    keyed_rng::roll_key (keyed_rng::seed d::salt) (keyed_rng::tick d::id) (keyed_rng::entity 9u32) purpose
 
-:= act (foe : hunt_sim::foe_kind) (a : action) (m : hunt_sim::moment) (s : hunt_sim::hunt) : hunt_sim::hunt =
+:= pick (d : draw_at) (low : u32) (high : u32) (purpose : curriculum_draw) : u32 =
+    keyed_rng::roll_between low high (draw_key d purpose)
+
+:= act (foe : foe_kind) (a : action) (m : moment) (s : hunt) : hunt =
     ?= a ?|
-    | Approach => hunt_sim::player_approaches foe m::now s
-    | Strike => hunt_sim::player_strikes foe m s
-    | Heal => hunt_sim::player_heals_below 100000 m s
+    | Approach => player_approaches foe m::now s
+    | Strike => player_strikes foe m s
+    | Heal => player_heals_below 100000 m s
     | Wait => s
 
-:= step (foe : hunt_sim::foe_kind) (a : action) (seed : u32) (tick : i32) (s : hunt_sim::hunt) : hunt_sim::hunt =
-    := m = { seed = seed; tick = tick; now = tick * hunt_sim::tick_ms () }
-    ? s::player::health <= 0
-    ?> s
-    |:
-        := turned = s |> hunt_sim::creature_moves foe m::now |> hunt_sim::creature_strikes foe m
-        ? turned::player::health <= 0 ?> turned |: act foe a m turned
+:= moment_at (e : episode) (tick : i32) : moment = { seed = e::seed; tick = tick; now = tick * tick_ms () }
 
-:~ ^ steps
-    (foe : hunt_sim::foe_kind) (seed : u32) (tick : i32) (actions : list action) (s : hunt_sim::hunt)
-    : hunt_sim::hunt
-    =
+:= creature_turn (e : episode) (m : moment) (s : hunt) : hunt =
+    s |> creature_moves e::foe m::now |> creature_strikes e::foe m
+
+:= step (e : episode) (a : action) (tick : i32) (s : hunt) : hunt =
+    := m = moment_at e tick
+    := turned = creature_turn e m s
+    ? s::player::health <= 0 ?> s |? turned::player::health <= 0 ?> turned |: act e::foe a m turned
+
+:~ ^ steps (e : episode) (tick : i32) (actions : list action) (s : hunt) : hunt =
     ?= actions ?|
-    | a :: rest => steps foe seed (tick + 1) rest (step foe a seed tick s)
+    | a :: rest => steps e (tick + 1) rest (step e a tick s)
     | [] => s
 
-:~ ^ advance_until
-    (want : hunt_sim::hunt -> bool) (choice : hunt_sim::policy) (foe : hunt_sim::foe_kind) (seed : u32) (from : i32) (tick : i32)
-    (limit : i32) (s : hunt_sim::hunt)
-    : i32 * hunt_sim::hunt
-    =
-    ? tick >= limit || (tick >= from && want s)
-    ?> tick, s
-    |:
-        advance_until want choice foe seed from
-            (tick + 1)
-            limit
-            (hunt_sim::advance_against foe choice seed tick s)
+:= arrived (c : chase) (w : window) (tick : i32) (s : hunt) : bool = tick >= w::limit || (tick >= w::from && c::want s)
 
-:= wants (f : family) (s : hunt_sim::hunt) : bool =
+:~ ^ advance_until (c : chase) (e : episode) (w : window) (tick : i32) (s : hunt) : i32 * hunt =
+    ? arrived c w tick s ?> tick, s |: advance_until c e w (tick + 1) (advance_against e::foe c::choice e::seed tick s)
+
+:= wants (f : family) (s : hunt) : bool =
     ?= f ?|
-    | Movement => hunt_sim::adjacent s = !-
-    | Combat => hunt_sim::adjacent s
+    | Movement => adjacent s = !-
+    | Combat => adjacent s
     | ItemUse => s::player::health < 150
     | Sequence => !+
 
-:= action_of (salt : u32) (id : u32) (k : u32) : action =
-    := n = pick salt id 0u32 3u32 (ActionPick k)
+:= action_of (d : draw_at) (k : u32) : action =
+    := n = pick d 0u32 3u32 (ActionPick k)
     ? n = 0u32 ?> Approach |? n = 1u32 ?> Strike |? n = 2u32 ?> Heal |: Wait
 
-:~ ^ sequence_from (salt : u32) (id : u32) (k : u32) (n : u32) (acc : list action) : list action =
-    ? k >= n ?> listm::rev acc |: sequence_from salt id (k + 1u32) n (action_of salt id k :: acc)
+:~ ^ sequence_from (d : draw_at) (k : u32) (n : u32) (acc : list action) : list action =
+    ? k >= n ?> listm::rev acc |: sequence_from d (k + 1u32) n (action_of d k :: acc)
 
-:= actions_of (f : family) (s : split) (salt : u32) (id : u32) : list action =
+:= sequence_length (sp : split) (d : draw_at) : u32 =
+    ? is_heldout sp ?> pick d 4u32 6u32 (StepCount 0u32) |: pick d 2u32 3u32 (StepCount 0u32)
+
+:= actions_of (f : family) (sp : split) (d : draw_at) : list action =
     ?= f ?|
     | Movement => [ Approach ]
     | Combat => [ Strike ]
     | ItemUse => [ Heal ]
-    | Sequence =>
-        := n = ? is_heldout s ?> pick salt id 4u32 6u32 (StepCount 0u32) |: pick salt id 2u32 3u32 (StepCount 0u32)
-        sequence_from salt id 0u32 n []
+    | Sequence => sequence_from d 0u32 (sequence_length sp d) []
 
-:= state_text (s : hunt_sim::hunt) : string =
-    := p, c = s::player, s::creature
-    "p "
-    ++#? p::at::x
-    ++# ","
-    ++#? p::at::y
-    ++# ","
-    ++#? p::at::z
-    ++# " hp "
-    ++#? p::health
-    ++# " ns "
-    ++#? p::next_step_at
-    ++# " | c "
-    ++#? c::at::x
-    ++# ","
-    ++#? c::at::y
-    ++# ","
-    ++#? c::at::z
-    ++# " life "
-    ++#? vitality::health c::life
-    ++# " sa "
-    ++#? c::strikes_at
-    ++# " ns "
-    ++#? c::next_step_at
-    ++# " met "
-    ++# (? c::met_player ?> "1" |: "0")
-    ++# " | k "
-    ++#? s::kills
-    ++# " g "
-    ++#? s::gold
-    ++# " e "
-    ++#? s::escapes
+:= tile_text (t : tile) : string = "" ++#? t::x ++# "," ++#? t::y ++# "," ++#? t::z
 
-:= reach_wants (f : family) (s : hunt_sim::hunt) : bool =
+:= player_text (s : hunt) : string =
+    := p = s::player
+    := place = "p " ++# tile_text p::at
+    place ++# " hp " ++#? p::health ++# " ns " ++#? p::next_step_at
+
+:= met_text (c : foe_state) : string = ? c::met_player ?> " met 1" |: " met 0"
+
+:= creature_text (s : hunt) : string =
+    := c = s::creature
+    := place = "c " ++# tile_text c::at
+    := timing = " sa " ++#? c::strikes_at ++# " ns " ++#? c::next_step_at
+    place ++# " life " ++#? vitality::health c::life ++# timing ++# met_text c
+
+:= score_text (s : hunt) : string = "k " ++#? s::kills ++# " g " ++#? s::gold ++# " e " ++#? s::escapes
+
+:= state_text (s : hunt) : string = player_text s ++# " | " ++# creature_text s ++# " | " ++# score_text s
+
+:= reach_wants (f : family) (s : hunt) : bool =
     ?= f ?|
     | ItemUse => !+
     | _ => wants f s
 
-:= damaged (salt : u32) (id : u32) (s : hunt_sim::hunt) : hunt_sim::hunt =
-    := h = conv (pick salt id 60u32 149u32 (Damage 0u32)) : i32
+:= damaged (d : draw_at) (s : hunt) : hunt =
+    := h = conv (pick d 60u32 149u32 (Damage 0u32)) : i32
     { s ?| player = { (s::player) ?| health = h } }
 
 := attempts () : u32 = 8u32
 
-:~ ^ reached (f : family) (salt : u32) (id : u32) (attempt : u32) : u32 * i32 * hunt_sim::hunt =
-    := foe = hunt_sim::default_foe ()
-    := seed = salt + id + 1000u32 * attempt
-    := floor = conv (pick salt id 0u32 40u32 (PrefixTicks attempt)) : i32
-    := tick, state = advance_until (reach_wants f) (hunt_sim::cavebot_baseline ()) foe seed floor 0 (hunt_sim::scenario_ticks ()) (hunt_sim::start foe)
-    ? reach_wants f state || attempt + 1u32 >= attempts () ?> (seed, tick, state) |: reached f salt id (attempt + 1u32)
+:= episode_of (d : draw_at) (attempt : u32) : episode =
+    { foe = default_foe (); seed = d::salt + d::id + 1000u32 * attempt }
 
-:= start_of (f : family) (salt : u32) (id : u32) (s : hunt_sim::hunt) : hunt_sim::hunt =
+:= window_of (d : draw_at) (attempt : u32) : window =
+    := floor = conv (pick d 0u32 40u32 (PrefixTicks attempt)) : i32
+    { from = floor; limit = scenario_ticks () }
+
+:= reach_chase (f : family) : chase = { want = reach_wants f; choice = cavebot_baseline () }
+
+:= settled (f : family) (attempt : u32) (s : hunt) : bool = reach_wants f s || attempt + 1u32 >= attempts ()
+
+:= reach_once (f : family) (e : episode) (w : window) : i32 * hunt = advance_until (reach_chase f) e w 0 (start e::foe)
+
+:~ ^ reached (f : family) (d : draw_at) (attempt : u32) : episode * i32 * hunt =
+    := e = episode_of d attempt
+    := tick, state = reach_once f e (window_of d attempt)
+    ? settled f attempt state ?> (e, tick, state) |: reached f d (attempt + 1u32)
+
+:= start_of (f : family) (d : draw_at) (s : hunt) : hunt =
     ?= f ?|
-    | ItemUse => damaged salt id s
+    | ItemUse => damaged d s
     | _ => s
 
-:= row_of (f : family) (sp : split) (salt : u32) (id : u32) : curriculum_row =
-    := foe = hunt_sim::default_foe ()
-    := seed, tick, reached_state = reached f salt id 0u32
-    := state = start_of f salt id reached_state
-    := actions = actions_of f sp salt id
-    := expected = steps foe seed tick actions state
-    := replay = steps foe seed tick actions state
-    {
-        id = id
-        split = sp
-        family = f
-        seed = seed
-        tick = tick
-        actions = actions
-        state = state
-        expected = expected
-        agreed = state_text expected = state_text replay && wants f state
-    }
+:= checked (f : family) (e : episode) (begin : row_start) (state : hunt) : hunt * bool =
+    := run = steps e begin::tick begin::actions
+    := expected = run state
+    expected, state_text expected = state_text (run state) && wants f state
 
-:~ ^ rows_from
-    (f : family) (sp : split) (salt : u32) (id : u32) (n : u32) (acc : list curriculum_row)
-    : list curriculum_row
-    =
-    ? id >= n ?> listm::rev acc |: rows_from f sp salt (id + 1u32) n (row_of f sp salt id :: acc)
+:= row_from_start (k : row_key) (e : episode) (begin : row_start) (state : hunt) : curriculum_row =
+    := expected, agreed = checked k::family e begin state
+    { key = k; start = begin; state = state; expected = expected; agreed = agreed }
 
-:= rows_of (f : family) (sp : split) (salt : u32) (n : u32) : list curriculum_row = rows_from f sp salt 0u32 n []
+:= key_of (d : draw_at) (sp : split) (f : family) : row_key = { id = d::id; split = sp; family = f }
+
+:= row_of (f : family) (sp : split) (d : draw_at) : curriculum_row =
+    := e, tick, reached_state = reached f d 0u32
+    := begin = { seed = e::seed; tick = tick; actions = actions_of f sp d }
+    row_from_start (key_of d sp f) e begin (start_of f d reached_state)
+
+:~ ^ rows_from (f : family) (sp : split) (d : draw_at) (n : u32) (acc : list curriculum_row) : list curriculum_row =
+    ? d::id >= n ?> listm::rev acc |: rows_from f sp { d ?| id = d::id + 1u32 } n (row_of f sp d :: acc)
+
+:= rows_of (f : family) (sp : split) (salt : u32) (n : u32) : list curriculum_row =
+    rows_from f sp { salt = salt; id = 0u32 } n []
 
 := families () : list family = [ Movement; Combat; ItemUse; Sequence ]
 
@@ -219,68 +206,59 @@
     | Heal => "heal"
     | Wait => "wait"
 
+:= actions_text (actions : list action) : string =
+    actions
+    |> listm::map action_text
+    |> listm::fold (\ (t : string) (a : string) => ? t = "" ?> a |: t ++# "+" ++# a) ""
+
+:= split_text (sp : split) : string = ? is_heldout sp ?> "heldout_steps" |: "train"
+
+:= start_text (b : row_start) : string = "" ++#? b::seed ++# "\t" ++#? b::tick ++# "\t" ++# actions_text b::actions
+
 := row_text (x : curriculum_row) : string =
-    := acts =
-        x::actions
-        |> listm::map action_text
-        |> listm::fold (\ (t : string) (a : string) => ? t = "" ?> a |: t ++# "+" ++# a) ""
-    ""
-    ++#? x::id
-    ++# "\t"
-    ++# (? is_heldout x::split ?> "heldout_steps" |: "train")
-    ++# "\t"
-    ++#? x::seed
-    ++# "\t"
-    ++#? x::tick
-    ++# "\t"
-    ++# acts
-    ++# "\t"
-    ++# state_text x::state
-    ++# "\t"
-    ++# state_text x::expected
+    := head = "" ++#? x::key::id ++# "\t" ++# split_text x::key::split ++# "\t" ++# start_text x::start
+    head ++# "\t" ++# state_text x::state ++# "\t" ++# state_text x::expected
+
+:= by_hand (e : episode) (s : hunt) : hunt = s |> step e Approach 0 |> step e Approach 1 |> step e Wait 2
+
+:= all_agreed (rows : list curriculum_row) : bool =
+    rows |> listm::fold (\ (ok : bool) (x : curriculum_row) => ok && x::agreed) !+
+
+:= action_count (x : curriculum_row) : i32 = listm::length x::start::actions
+
+:= longest (rows : list curriculum_row) : i32 =
+    rows |> listm::map action_count |> listm::fold (\ m n => ? n > m ?> n |: m) 0i32
+
+:= shortest (rows : list curriculum_row) : i32 =
+    rows |> listm::map action_count |> listm::fold (\ m n => ? n < m ?> n |: m) 100i32
+
+:= all_rows (want : hunt -> bool) (rows : list curriculum_row) : bool =
+    rows |> listm::fold (\ (ok : bool) (x : curriculum_row) => ok && want x::state) !+
 
 ///> rust
 :# rows_are_decided_by_the_simulator_and_replay_identically =
     := ~salt = 11u32
     := rows = listm::concat [ split_rows Train salt 4u32; split_rows HeldoutSteps salt 4u32 ]
-    := all_agree = rows |> listm::fold (\ (ok : bool) (x : curriculum_row) => ok && x::agreed) !+
-    ((listm::length rows : i32), all_agree) |> _assert_eq (20i32, !+)
+    ((listm::length rows : i32), all_agreed rows) |> _assert_eq (20i32, !+)
 
 ///> rust
 :# a_sequence_equals_its_single_steps_folded =
-    := ~seed = 5u32
-    := foe = hunt_sim::default_foe ()
-    := s = hunt_sim::start foe
-    := folded = steps foe seed 0 [ Approach; Approach; Wait ] s
-    := stepped = s |> step foe Approach seed 0 |> step foe Approach seed 1 |> step foe Wait seed 2
-    state_text folded |> _assert_eq (state_text stepped)
+    := e = { foe = default_foe (); seed = 5u32 }
+    := s = start e::foe
+    state_text (steps e 0 [ Approach; Approach; Wait ] s) |> _assert_eq (state_text (by_hand e s))
 
 ///> rust
 :# held_out_sequences_are_strictly_longer_than_train =
     := ~salt = 11u32
-    := lengths =
-        \ (rows : list curriculum_row) => rows |> listm::map \ (x : curriculum_row) => listm::length x::actions : i32
-    := train = rows_of Sequence Train salt 4u32 |> lengths
-    := held = split_rows HeldoutSteps salt 4u32 |> lengths
-    (
-        listm::fold (\ (m : i32) (n : i32) => ? n > m ?> n |: m) 0i32 train
-        < listm::fold (\ (m : i32) (n : i32) => ? n < m ?> n |: m) 100i32 held
-    )
-    |> _assert_eq !+
+    (longest (rows_of Sequence Train salt 4u32) < shortest (split_rows HeldoutSteps salt 4u32)) |> _assert_eq !+
 
 ///> rust
 :# movement_rows_start_apart_and_combat_rows_start_adjacent =
     := ~salt = 11u32
-    := move_rows, fight_rows = rows_of Movement Train salt 3u32, rows_of Combat Train salt 3u32
-    := apart =
-        move_rows |> listm::fold (\ (ok : bool) (x : curriculum_row) => ok && hunt_sim::adjacent x::state = !-) !+
-    := close = fight_rows |> listm::fold (\ (ok : bool) (x : curriculum_row) => ok && hunt_sim::adjacent x::state) !+
-    (apart, close) |> _assert_eq (!+, !+)
-
+    := apart = all_rows (\ s => adjacent s = !-) (rows_of Movement Train salt 3u32)
+    (apart, all_rows adjacent (rows_of Combat Train salt 3u32)) |> _assert_eq (!+, !+)
 
 ///> rust
 :# item_use_rows_start_damaged =
     := ~salt = 11u32
-    rows_of ItemUse Train salt 4u32
-    |> listm::fold (\ (ok : bool) (x : curriculum_row) => ok && x::state::player::health < 150) !+
-    |> _assert_eq !+
+    all_rows (\ s => s::player::health < 150) (rows_of ItemUse Train salt 4u32) |> _assert_eq !+

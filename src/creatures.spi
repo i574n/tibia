@@ -37,47 +37,47 @@
     | Cyclops => drop 82000 47
     | _ => drop 0 0
 
-:= rat_stats () : creature_stats =
+:== hand_part = { melee : i32; spells : i32; step : i32 }
+
+:== triple = i32 * i32 * i32
+
+:== quad = i32 * i32 * i32 * i32
+
+:= vital_fields (v : bestiary::vital_part) : triple =
+    units::value_of v::experience, units::value_of v::health, units::value_of v::speed
+
+:= guard_fields (g : bestiary::guard_part) : triple =
+    units::value_of g::target_distance, g::defense_value, units::value_of g::run_health
+
+:= stats_record ((e, hp, sp) : triple) ((r, d, run) : triple) ((m, c, a, st) : quad) =
     {
-        experience = 10; max_health = 30; speed = 75; target_distance = 1; melee_max = 10;
-        combat_spells = 0; armor = 5; defense = 5; run_health = 3; step_ms = 800
+        experience = e; max_health = hp; speed = sp; target_distance = r; melee_max = m
+        combat_spells = c; armor = a; defense = d; run_health = run; step_ms = st
     }
+
+:= from_generated (s : bestiary::combat_stats) (h : hand_part) : creature_stats =
+    stats_record (vital_fields s::vital) (guard_fields s::guard) (h::melee, h::spells, s::guard::armor, h::step)
+
+:= rat_stats () : creature_stats =
+    from_generated (monsters::cave_rat_stats ()) { melee = 10; spells = 0; step = 800 }
 
 := troll_stats () : creature_stats =
-    {
-        experience = 20; max_health = 50; speed = 63; target_distance = 1; melee_max = 15;
-        combat_spells = 0; armor = 10; defense = 10; run_health = 15; step_ms = 950
-    }
+    from_generated (monsters::troll_stats ()) { melee = 15; spells = 0; step = 950 }
 
 := wolf_stats () : creature_stats =
-    {
-        experience = 18; max_health = 25; speed = 82; target_distance = 1; melee_max = 20;
-        combat_spells = 0; armor = 5; defense = 5; run_health = 8; step_ms = 750
-    }
+    from_generated (monsters::wolf_stats ()) { melee = 20; spells = 0; step = 750 }
 
 := skeleton_stats () : creature_stats =
-    {
-        experience = 35; max_health = 50; speed = 77; target_distance = 1; melee_max = 20;
-        combat_spells = 1; armor = 10; defense = 10; run_health = 0; step_ms = 800
-    }
+    from_generated (monsters::skeleton_stats ()) { melee = 20; spells = 1; step = 800 }
 
 := goblin_stats () : creature_stats =
-    {
-        experience = 25; max_health = 50; speed = 60; target_distance = 1; melee_max = 10;
-        combat_spells = 1; armor = 10; defense = 10; run_health = 15; step_ms = 1000
-    }
+    from_generated (monsters::goblin_stats ()) { melee = 10; spells = 1; step = 1000 }
 
 := cyclops_stats () : creature_stats =
-    {
-        experience = 150; max_health = 260; speed = 95; target_distance = 1; melee_max = 105;
-        combat_spells = 0; armor = 20; defense = 20; run_health = 0; step_ms = 650
-    }
+    from_generated (monsters::cyclops_stats ()) { melee = 105; spells = 0; step = 650 }
 
 := hunter_stats () : creature_stats =
-    {
-        experience = 150; max_health = 150; speed = 105; target_distance = 4; melee_max = 20;
-        combat_spells = 1; armor = 15; defense = 15; run_health = 10; step_ms = 600
-    }
+    from_generated (monsters::hunter_stats ()) { melee = 20; spells = 1; step = 600 }
 
 := stats_of (k : arena_creature) =
     ?= k ?|
@@ -220,9 +220,9 @@
 ///> c
 :# armor_defense_and_flee_match_data_canary_2026_10_13 =
     := ~marker = 0i32
-    (stats_of Troll)::armor + marker |> _assert_eq 10i32
+    (stats_of Troll)::armor + marker |> _assert_eq 6i32
     (stats_of Cyclops)::defense + marker |> _assert_eq 20i32
-    (stats_of Wolf)::armor + marker |> _assert_eq 5i32
+    (stats_of Wolf)::armor + marker |> _assert_eq 1i32
 
 ///> c
 :# flee_health_matches_data_canary_2026_10_13 =

@@ -1,6 +1,7 @@
 packageDir = '../deps/spiral/lib'
 packages = ['|core-', 'spiral-']
 modules = '''
+parsed
 geometry
 terrain
 vitality
@@ -11,9 +12,13 @@ coins
 quantity
 cooldowns
 vocations
+knight_spells
 readiness
 damage
 combat
+bestiary
+monsters
+monsters_check
 creatures
 catalog
 policy

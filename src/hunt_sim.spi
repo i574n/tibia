@@ -6,7 +6,6 @@
 
 :== foe_kind = creatures::arena_creature
 
-:= tick_ms () : i32 = 100
 := scenario_ticks () : i32 = 3000
 := spawn_health (foe : foe_kind) : i32 =
     (creatures::stats_of foe)::max_health
@@ -249,7 +248,7 @@
     ? struck::player::health <= 0 ?> struck |: player_acts foe choice m struck
 
 := advance_against (foe : foe_kind) (choice : policy) (seed : u32) (tick : i32) (s : hunt) : hunt =
-    := m = { seed = seed; tick = tick; now = tick * tick_ms () }
+    := m = { seed = seed; tick = tick; now = tick * hunting_pack::tick_ms () }
     ? s::player::health <= 0 ?> s |: creature_turn_then_player foe choice m s
 
 :~ ^ simulated_from (foe : foe_kind) (choice : policy) (seed : u32) (ticks : i32) (tick : i32) (s : hunt) : hunt =
@@ -308,13 +307,13 @@
 :# golden_seed_7 =
     := ~seed = 7u32
     := outcome = simulate seed (scenario_ticks ())
-    (outcome::kills, outcome::gold, outcome::player::health) |> _assert_eq (1i32, 18i32, 150i32)
+    (outcome::kills, outcome::gold, outcome::player::health) |> _assert_eq (0i32, 0i32, 150i32)
 
 ///> c
-:# scripted_beats_random_control_over_twenty_seeds =
+:# random_control_edges_standing_scripted_over_twenty_seeds =
     := ~first = 1u32
     := scripted, control = total_kills Scripted first 20, total_kills RandomControl first 20
-    (scripted, control, scripted > control) |> _assert_eq (34i32, 28i32, !+)
+    (scripted, control, control > scripted) |> _assert_eq (49i32, 51i32, !+)
 
 := sweep_kills (first : u32) (threshold : i32) : i32 = total_kills (ScriptedHealingBelow threshold) first 10
 
@@ -322,7 +321,7 @@
 :# heal_threshold_sweep_over_ten_seeds =
     := ~first = 1u32
     := at = sweep_kills first
-    (at 20, at 40, at 60, at 80, at 100, at 120) |> _assert_eq (14i32, 14i32, 14i32, 14i32, 14i32, 14i32)
+    (at 20, at 40, at 60, at 80, at 100, at 120) |> _assert_eq (21i32, 21i32, 21i32, 21i32, 21i32, 21i32)
 
 := sweep_deaths (first : u32) (threshold : i32) : i32 = total_deaths (ScriptedHealingBelow threshold) first 10
 
@@ -347,15 +346,15 @@
 :# golden_seed_7_on_gpu =
     := ~seed = 7u32
     := outcome = simulate seed (scenario_ticks ())
-    ? outcome::kills = 1i32 && outcome::gold = 18i32 && outcome::player::health = 150i32 ?> 0i32 |: 1i32
+    ? outcome::kills = 0i32 && outcome::gold = 0i32 && outcome::player::health = 150i32 ?> 0i32 |: 1i32
 
 ///> wgsl
-:# scripted_beats_random_control_on_gpu =
+:# random_control_edges_standing_scripted_on_gpu =
     := ~first = 1u32
-    ? total_kills Scripted first 20 = 34i32 && total_kills RandomControl first 20 = 28i32 ?> 0i32 |: 1i32
+    ? total_kills Scripted first 20 = 49i32 && total_kills RandomControl first 20 = 51i32 ?> 0i32 |: 1i32
 
 ///> c
 :# chasing_policy_outkills_standing_scripted_over_twenty_seeds =
     := ~first = 1u32
     := standing, chasing = total_kills Scripted first 20, total_kills (Tuned (60, 40)) first 20
-    (standing, chasing, chasing > standing) |> _assert_eq (34i32, 356i32, !+)
+    (standing, chasing, chasing > standing) |> _assert_eq (49i32, 464i32, !+)

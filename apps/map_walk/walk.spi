@@ -4,9 +4,6 @@
 
 :< kinds
 
-
-:== bytes = array u8
-
 := otbm_node_start () : u8 = 254u8
 := otbm_node_end () : u8 = 255u8
 := otbm_escape () : u8 = 253u8
@@ -25,7 +22,6 @@
 
 := tile_props_before_attributes () : i32 = 2
 := house_tile_props_before_attributes () : i32 = 6
-:= item_id_limit () : i32 = 65536
 := node_depth_limit () : i32 = 256
 
 := climbable_height_items () : i32 = 3
@@ -41,19 +37,6 @@
 := row_word_count () : i32 = (spot_side () + row_word_bits () - 1) / row_word_bits ()
 
 := (++) (a : string) (b : string) : string = sm'::(++#) a b
-
-:= byte (b : bytes) (i : i32) : i32 = conv (index b i)
-
-:= known_item (identity : i32) : bool = identity >= 0 && identity < item_id_limit ()
-
-:= filled \* t. (count : i32) (value : t) : array t =
-    := x : array t = create count
-    :~ ^ fill (i : i32) : () =
-        ? i < count ?>
-            set x i value
-            fill (i + 1)
-    fill 0
-    x
 
 :== map_inputs = { b : bytes; kinds : item_kinds; exits : array bool; teleports : array bool }
 

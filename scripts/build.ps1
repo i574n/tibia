@@ -52,14 +52,30 @@ if ($IsWindows) {
     . ./spi/erl_memory_limit.ps1
     $erlMemoryLimit = Start-ErlMemoryLimit
 }
-try { $budget = @(mix spiral.cell_budget --check @checked 2>&1 | ForEach-Object { "$_" }); $budgetExit = $LASTEXITCODE }
+$cellBudgetBuilt = Join-Path $cellsRoot "budget/target/release/$($IsWindows ? 'cell-budget.exe' : 'cell-budget')"
+$cellBudget = @($env:CELL_BUDGET_BIN, $cellBudgetBuilt) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+try {
+    if (-not $cellBudget) {
+        Write-Output "build.ps1 / cell budget / building cell-budget (cargo build --release in $(Join-Path $cellsRoot 'budget'))"
+        Push-Location (Join-Path $cellsRoot 'budget')
+        try { cargo build --release 2>&1 | Select-Object -Last 3 | ForEach-Object { "build.ps1 / cell budget / $_" }; $cargoExit = $LASTEXITCODE }
+        finally { Pop-Location }
+        if ($cargoExit -ne 0 -or -not (Test-Path -LiteralPath $cellBudgetBuilt)) {
+            throw "build.ps1 / cell budget / build cell-budget failed (cargo exit $cargoExit): run 'cargo build --release' in $(Join-Path $cellsRoot 'budget') or set CELL_BUDGET_BIN"
+        }
+        $cellBudget = $cellBudgetBuilt
+    }
+    Write-Output "build.ps1 / cell budget / via $cellBudget"
+    $budget = @(& $cellBudget --check @checked 2>&1 | ForEach-Object { "$_" })
+    $budgetExit = $LASTEXITCODE
+}
 finally {
     if ($erlMemoryLimit) { $erlMemoryLimit.Stop() }
     Pop-Location
 }
 $over = @($budget | Where-Object { $_ -match ': over_budget:' } | Select-Object -Unique)
 $over | ForEach-Object { Write-Output "build.ps1 / cell budget / $_" }
-if ($budgetExit -ne 0) { $budget | Select-Object -Last 5 | ForEach-Object { Write-Output "build.ps1 / cell budget / $_" }; throw "build.ps1 / cell budget: mix spiral.cell_budget exited $budgetExit ($($over.Count) definitions over the cell budget; split them by hand)" }
+if ($budgetExit -ne 0) { $budget | Select-Object -Last 5 | ForEach-Object { Write-Output "build.ps1 / cell budget / $_" }; throw "build.ps1 / cell budget: cell-budget exited $budgetExit ($($over.Count) definitions over the cell budget; split them by hand)" }
 Write-Output "build.ps1 / cell budget / $(@($budget | Where-Object { $_ -match '^cell-budget report:' } | Select-Object -Last 1))"
 if ($ChecksOnly) { return }
 
@@ -113,7 +129,7 @@ foreach ($source in $sources) {
     $output = Join-Path $metrics "$name.out"
     $cellsMetrics = Join-Path $metrics "cells-$name"
     Remove-Item $cellsMetrics -Recurse -Force -ErrorAction Ignore
-    $notebookRun = Start-Process pwsh -ArgumentList (@('-NoProfile', '-File', $runNotebook, '--path', $source.FullName, '--output-path', $notebook, '--no-spi', '--metrics', $cellsMetrics) | ForEach-Object { "`"$_`"" }) `
+    $notebookRun = Start-Process pwsh -ArgumentList (@('-NoProfile', '-NonInteractive', '-File', $runNotebook, '--path', $source.FullName, '--output-path', $notebook, '--no-spi', '--metrics', $cellsMetrics) | ForEach-Object { "`"$_`"" }) `
         -NoNewWindow -PassThru -RedirectStandardOutput $output -RedirectStandardError "$output.err"
     $null = $notebookRun.Handle
     while (!$notebookRun.WaitForExit(60000)) { Write-Output "build.ps1 / $name / running $([int]$clock.Elapsed.TotalSeconds) s / $(Get-Load)" }

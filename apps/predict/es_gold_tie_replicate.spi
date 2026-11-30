@@ -1,0 +1,13 @@
+///- --package .
+:< sm'_operators
+:< hunting_pack
+
+:= fresh_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 7201; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 7101; validation_count = 100 }
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    es_gold_tie::print_seeds es_gold_tie::LeadGold (fresh_plan ()) 57u32 64u32
+    0i32

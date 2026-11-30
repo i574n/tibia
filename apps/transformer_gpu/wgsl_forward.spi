@@ -121,30 +121,34 @@
     ?> acc
     |: dot g base row n src (j + 1u32) (fused (float_word (base + row * n + j)) (sc (g + src + j)) acc)
 
-:~ roped (g : u32) (base : u32) (pos : u32) (r : u32) : f32 =
-    := even = r - r % 2u32
+:= rope_angle (pos : u32) (even : u32) : f32 * f32 =
     := at = rope_base () + pos * dim () + even
     := c = float_word at
     := sn = float_word (at + 1u32)
-    := v0 = dot g base even (dim ()) (xb_at ()) 0u32 0f32
-    := v1 = dot g base (even + 1u32) (dim ()) (xb_at ()) 0u32 0f32
-    ? r = even
-    ?> $'fma(!v0, !c, -(!v1 * !sn))' : f32
-    |: $'fma(!v0, !sn, !v1 * !c)' : f32
+    c, sn
+
+:= rope_turn (v0 : f32) (v1 : f32) (c : f32) (sn : f32) (first : bool) : f32 =
+    ? first ?> $'fma(!v0, !c, -(!v1 * !sn))' : f32 |: $'fma(!v0, !sn, !v1 * !c)' : f32
+
+:= row_proj (g : u32) (base : u32) (row : u32) : f32 = dot g base row (dim ()) (xb_at ()) 0u32 0f32
+
+:~ roped (g : u32) (base : u32) (pos : u32) (r : u32) : f32 =
+    := even = r - r % 2u32
+    := c, sn = rope_angle pos even
+    := v0 = row_proj g base even
+    := v1 = row_proj g base (even + 1u32)
+    rope_turn v0 v1 c sn (r = even)
+
+:= score_end (acc : f32) : f32 =
+    := width = conv (hs ()) : f32
+    acc / $'sqrt(!width)' : f32
+
+:= score_term (g : u32) (layer : u32) (head : u32) (t : u32) (j : u32) (acc : f32) : f32 =
+    := q = sc (g + q_at () + head * hs () + j)
+    fused q (sc (g + kc_at () + cache_row layer t + head / kv_mul () * hs () + j)) acc
 
 :~ score (g : u32) (layer : u32) (head : u32) (t : u32) (j : u32) (acc : f32) : f32 =
-    ? j = hs () ?>
-        := width = conv (hs ()) : f32
-        acc / $'sqrt(!width)' : f32
-    |:
-        score g layer head t
-            (j + 1u32)
-            (
-                fused
-                    (sc (g + q_at () + head * hs () + j))
-                    (sc (g + kc_at () + cache_row layer t + head / kv_mul () * hs () + j))
-                    acc
-            )
+    ? j = hs () ?> score_end acc |: score g layer head t (j + 1u32) (score_term g layer head t j acc)
 
 :~ max_score (g : u32) (layer : u32) (head : u32) (pos : u32) (t : u32) (m : f32) : f32 =
     ? t > pos
@@ -153,100 +157,133 @@
         := v = score g layer head t 0u32 0f32
         max_score g layer head pos (t + 1u32) (? v > m ?> v |: m)
 
+:= exp_of (g : u32) (layer : u32) (head : u32) (mx : f32) (t : u32) : f32 =
+    := v = score g layer head t 0u32 0f32
+    $'exp(!v - !mx)' : f32
+
 :~ exp_sum (g : u32) (layer : u32) (head : u32) (pos : u32) (mx : f32) (t : u32) (acc : f32) : f32 =
     ? t > pos
     ?> acc
     |:
-        := v = score g layer head t 0u32 0f32
-        := e = $'exp(!v - !mx)' : f32
+        := e = exp_of g layer head mx t
         exp_sum g layer head pos mx (t + 1u32) (acc + e)
 
-:~ mix
-    (g : u32) (layer : u32) (head : u32) (pos : u32) (mx : f32) (total : f32) (col : u32) (t : u32) (acc : f32)
-    : f32
-    =
+:= mixed (g : u32) (layer : u32) (t : u32) (col : u32) (a : f32) (acc : f32) : f32 =
+    fused a (sc (g + vc_at () + cache_row layer t + col)) acc
+
+:~ mix (g : u32) (ly : u32) (head : u32) (pos : u32) (mx : f32) (sum : f32) (col : u32) (t : u32) (acc : f32) : f32 =
     ? t > pos
     ?> acc
     |:
-        := v = score g layer head t 0u32 0f32
-        := e = $'exp(!v - !mx)' : f32
-        := a = e / total
-        mix g layer head pos mx total col (t + 1u32) (fused a (sc (g + vc_at () + cache_row layer t + col)) acc)
+        := a = exp_of g ly head mx t / sum
+        mix g ly head pos mx sum col (t + 1u32) (mixed g ly t col a acc)
+
+:= value_row (g : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    sc_set
+        (g + vc_at () + cache_row layer pos + (i - d - kv))
+        (dot g (wv_base () + layer * d * kv) (i - d - kv) d (xb_at ()) 0u32 0f32)
+
+:= key_row (g : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    sc_set (g + kc_at () + cache_row layer pos + (i - d)) (roped g (wk_base () + layer * d * kv) pos (i - d))
+
+:= qkv_row (g : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    ? i < d
+    ?> sc_set (g + q_at () + i) (roped g (wq_base () + layer * d * d) pos i)
+    |: ? i < d + kv ?> key_row g layer pos i d kv |: value_row g layer pos i d kv
+
+:= head_max (g : u32) (layer : u32) (head : u32) (pos : u32) : f32 =
+    max_score g layer head pos 1u32 (score g layer head 0u32 0u32 0f32)
+
+:= head_mix (g : u32) (layer : u32) (head : u32) (pos : u32) (mx : f32) (col : u32) : f32 =
+    mix g layer head pos mx (exp_sum g layer head pos mx 0u32 0f32) col 0u32 0f32
+
+:= attn_row (g : u32) (layer : u32) (pos : u32) (i : u32) : () =
+    := head = i / hs ()
+    := col = head / kv_mul () * hs () + i % hs ()
+    := mx = head_max g layer head pos
+    sc_set (g + xb_at () + i) (head_mix g layer head pos mx col)
+
+:= up_dot (g : u32) (base : u32) (layer : u32) (i : u32) (d : u32) : f32 =
+    dot g (base + layer * d * hidden ()) i d (xb_at ()) 0u32 0f32
+
+:= gate_row (g : u32) (layer : u32) (i : u32) (d : u32) : () =
+    := h1 = up_dot g (w1_base ()) layer i d
+    := h3 = up_dot g (w3_base ()) layer i d
+    := gate = 1f32 + $'exp(-!h1)' : f32
+    sc_set (g + hb_at () + i) (h1 * (1f32 / gate) * h3)
+
+:= down_row (g : u32) (layer : u32) (i : u32) (d : u32) : () =
+    sc_set (g + i) (sc (g + i) + dot g (w2_base () + layer * d * hidden ()) i (hidden ()) (hb_at ()) 0u32 0f32)
+
+:= final_row (g : u32) (stage : u32) (i : u32) (d : u32) : () =
+    ? stage = 7u32
+    ?> sc_set (g + xb_at () + i) (norm_row g (final_rms_base ()) i)
+    |: sc_set (g + logits_at () + i) (dot g 7u32 i d (xb_at ()) 0u32 0f32)
+
+:= late_row (g : u32) (stage : u32) (layer : u32) (i : u32) (d : u32) : () =
+    ? stage = 6u32
+    ?> down_row g layer i d
+    |: final_row g stage i d
+
+:= ffn_row (g : u32) (stage : u32) (layer : u32) (i : u32) (d : u32) : () =
+    ? stage = 4u32
+    ?> sc_set (g + xb_at () + i) (norm_row g (ffn_rms_base () + layer * d) i)
+    |: ? stage = 5u32 ?> gate_row g layer i d |: late_row g stage layer i d
+
+:= mid_row (g : u32) (stage : u32) (layer : u32) (i : u32) (d : u32) : () =
+    ? stage = 3u32
+    ?> sc_set (g + i) (sc (g + i) + dot g (wo_base () + layer * d * d) i d (xb_at ()) 0u32 0f32)
+    |: ffn_row g stage layer i d
+
+:= early_row (g : u32) (stage : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    ? stage = 1u32
+    ?> qkv_row g layer pos i d kv
+    |:
+        ? stage = 2u32
+        ?> attn_row g layer pos i
+        |: mid_row g stage layer i d
 
 :~ stage_row (g : u32) (stage : u32) (layer : u32) (pos : u32) (i : u32) : () =
     := d = dim ()
     := kv = kv_dim ()
     ? stage = 0u32
     ?> sc_set (g + xb_at () + i) (norm_row g (rms_base () + layer * d) i)
-    |:
-        ? stage = 1u32 ?>
-            ? i < d
-            ?> sc_set (g + q_at () + i) (roped g (wq_base () + layer * d * d) pos i)
-            |:
-                ? i < d + kv ?>
-                    sc_set
-                        (g + kc_at () + cache_row layer pos + (i - d))
-                        (roped g (wk_base () + layer * d * kv) pos (i - d))
-                |:
-                    sc_set
-                        (g + vc_at () + cache_row layer pos + (i - d - kv))
-                        (dot g (wv_base () + layer * d * kv) (i - d - kv) d (xb_at ()) 0u32 0f32)
-        |:
-            ? stage = 2u32 ?>
-                := head = i / hs ()
-                := col = head / kv_mul () * hs () + i % hs ()
-                := mx = max_score g layer head pos 1u32 (score g layer head 0u32 0u32 0f32)
-                sc_set
-                    (g + xb_at () + i)
-                    (mix g layer head pos mx (exp_sum g layer head pos mx 0u32 0f32) col 0u32 0f32)
-            |:
-                ? stage = 3u32
-                ?> sc_set (g + i) (sc (g + i) + dot g (wo_base () + layer * d * d) i d (xb_at ()) 0u32 0f32)
-                |:
-                    ? stage = 4u32
-                    ?> sc_set (g + xb_at () + i) (norm_row g (ffn_rms_base () + layer * d) i)
-                    |:
-                        ? stage = 5u32 ?>
-                            := h1 = dot g (w1_base () + layer * d * hidden ()) i d (xb_at ()) 0u32 0f32
-                            := h3 = dot g (w3_base () + layer * d * hidden ()) i d (xb_at ()) 0u32 0f32
-                            := gate = 1f32 + $'exp(-!h1)' : f32
-                            sc_set (g + hb_at () + i) (h1 * (1f32 / gate) * h3)
-                        |:
-                            ? stage = 6u32 ?>
-                                sc_set
-                                    (g + i)
-                                    (
-                                        sc (g + i)
-                                        + dot g (w2_base () + layer * d * hidden ()) i (hidden ()) (hb_at ()) 0u32 0f32
-                                    )
-                            |:
-                                ? stage = 7u32
-                                ?> sc_set (g + xb_at () + i) (norm_row g (final_rms_base ()) i)
-                                |: sc_set (g + logits_at () + i) (dot g 7u32 i d (xb_at ()) 0u32 0f32)
+    |: early_row g stage layer pos i d kv
+
+:= fill_row (g : u32) (stage : u32) (layer : u32) (pos : u32) (size : u32) (r : u32) : () =
+    ? r < size ?> stage_row g stage layer pos r |: ()
 
 :~ fill (g : u32) (stage : u32) (layer : u32) (pos : u32) (size : u32) (local : u32) (k : u32) (rounds : u32) : () =
     ? k = rounds
     ?> ()
     |:
-        := r = local + 64u32 * k
-        ? r < size ?> stage_row g stage layer pos r |: ()
+        fill_row g stage layer pos size (local + 64u32 * k)
         fill g stage layer pos size local (k + 1u32) rounds
 
 := run_stage (g : u32) (stage : u32) (layer : u32) (pos : u32) (size : u32) (local : u32) : () =
     fill g stage layer pos size local 0u32 ((size + 63u32) / 64u32)
     barrier ()
 
+:= qkv_stages (g : u32) (pos : u32) (local : u32) (layer : u32) : () =
+    run_stage g 0u32 layer pos (dim ()) local
+    run_stage g 1u32 layer pos (dim () + 2u32 * kv_dim ()) local
+
+:= attention_stages (g : u32) (pos : u32) (local : u32) (layer : u32) : () =
+    qkv_stages g pos local layer
+    run_stage g 2u32 layer pos (dim ()) local
+    run_stage g 3u32 layer pos (dim ()) local
+
+:= ffn_stages (g : u32) (pos : u32) (local : u32) (layer : u32) : () =
+    run_stage g 4u32 layer pos (dim ()) local
+    run_stage g 5u32 layer pos (hidden ()) local
+    run_stage g 6u32 layer pos (dim ()) local
+
 :~ layer_loop (g : u32) (pos : u32) (local : u32) (layer : u32) : () =
     ? layer = layers ()
     ?> ()
     |:
-        run_stage g 0u32 layer pos (dim ()) local
-        run_stage g 1u32 layer pos (dim () + 2u32 * kv_dim ()) local
-        run_stage g 2u32 layer pos (dim ()) local
-        run_stage g 3u32 layer pos (dim ()) local
-        run_stage g 4u32 layer pos (dim ()) local
-        run_stage g 5u32 layer pos (hidden ()) local
-        run_stage g 6u32 layer pos (dim ()) local
+        attention_stages g pos local layer
+        ffn_stages g pos local layer
         layer_loop g pos local (layer + 1u32)
 
 :~ argmax (g : u32) (i : u32) (best : u32) : u32 =
@@ -254,45 +291,55 @@
     ?> best
     |: argmax g (i + 1u32) (? sc (g + logits_at () + i) > sc (g + logits_at () + best) ?> i |: best)
 
+:= save_row (g : u32) (r : u32) : () =
+    ? r < saved_count () ?> sc_set (g + saved_at () + r) (sc (g + logits_at () + r)) |: ()
+
 :~ save_logits (g : u32) (local : u32) (k : u32) (rounds : u32) : () =
     ? k = rounds
     ?> ()
     |:
-        := r = local + 64u32 * k
-        ? r < saved_count () ?> sc_set (g + saved_at () + r) (sc (g + logits_at () + r)) |: ()
+        save_row g (local + 64u32 * k)
         save_logits g local (k + 1u32) rounds
+
+:= load_row (g : u32) (tok : u32) (r : u32) : () =
+    ? r < dim () ?> sc_set (g + r) (float_word (7u32 + tok * dim () + r)) |: ()
 
 :~ load_embedding (g : u32) (tok : u32) (local : u32) (k : u32) (rounds : u32) : () =
     ? k = rounds
     ?> ()
     |:
-        := r = local + 64u32 * k
-        ? r < dim () ?> sc_set (g + r) (float_word (7u32 + tok * dim () + r)) |: ()
+        load_row g tok (local + 64u32 * k)
         load_embedding g tok local (k + 1u32) rounds
+
+:= forward_step (g : u32) (local : u32) (pos : u32) (tok : u32) : () =
+    load_embedding g tok local 0u32 ((dim () + 63u32) / 64u32)
+    barrier ()
+    layer_loop g pos local 0u32
+    run_stage g 7u32 0u32 pos (dim ()) local
+    run_stage g 8u32 0u32 pos (vocab ()) local
+
+:= pick_token (g : u32) (local : u32) (pos : u32) : () =
+    ? pos = 0u32 ?> save_logits g local 0u32 ((saved_count () + 63u32) / 64u32) |: ()
+    ? local = 0u32 ?> sc_set (g + toks_at () + pos) (conv (argmax g 1u32 0u32) : f32) |: ()
+    barrier ()
 
 :~ pos_loop (g : u32) (local : u32) (pos : u32) (tok : u32) : () =
     ? pos = steps ()
     ?> ()
     |:
-        load_embedding g tok local 0u32 ((dim () + 63u32) / 64u32)
-        barrier ()
-        layer_loop g pos local 0u32
-        run_stage g 7u32 0u32 pos (dim ()) local
-        run_stage g 8u32 0u32 pos (vocab ()) local
-        ? pos = 0u32 ?> save_logits g local 0u32 ((saved_count () + 63u32) / 64u32) |: ()
-        ? local = 0u32 ?> sc_set (g + toks_at () + pos) (conv (argmax g 1u32 0u32) : f32) |: ()
-        barrier ()
+        forward_step g local pos tok
+        pick_token g local pos
         pos_loop g local (pos + 1u32) (conv (sc (g + toks_at () + pos)) : u32)
 
 := bits (v : f32) : i32 = conv (convert::bits_of_f32 v)
+
+:= lane_result (g : u32) (l : u32) : i32 =
+    ? l < saved_count ()
+    ?> bits (sc (g + saved_at () + l))
+    |: ? l < saved_count () + steps () ?> (conv (sc (g + toks_at () + (l - saved_count ()))) : i32) |: 0i32
 
 := main () : i32 =
     := l = lane ()
     := g = l / 64u32 * region ()
     pos_loop g (l % 64u32) 0u32 1u32
-    ? l < saved_count ()
-    ?> bits (sc (g + saved_at () + l))
-    |:
-        ? l < saved_count () + steps ()
-        ?> (conv (sc (g + toks_at () + (l - saved_count ()))) : i32)
-        |: 0i32
+    lane_result g l

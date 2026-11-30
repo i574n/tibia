@@ -1,0 +1,46 @@
+///- --package .
+:# bc_student static =
+    :< testing
+
+:= first_layer_0 () : array i32 = ;[ (0 - 937); (0 - 50); 173; 356; 289; 151; (0 - 11); 592 ]
+
+:= first_layer_1 () : array i32 = ;[ (0 - 88); (0 - 43); (0 - 2); (0 - 87); (0 - 41); (0 - 8); (0 - 41); (0 - 36) ]
+
+:= first_layer_2 () : array i32 = ;[ 1194; 423; 202; 387; (0 - 24); 170; 56; 20 ]
+
+:= first_layer_3 () : array i32 = ;[ (0 - 15); 30; (0 - 54); (0 - 10); (0 - 63); (0 - 19); 25; (0 - 90) ]
+
+:= first_layer_4 () : array i32 = ;[ (0 - 9); (0 - 17); (0 - 106); (0 - 62); (0 - 18); (0 - 88); (0 - 6); (0 - 9) ]
+
+:= first_layer_5 () : array i32 = ;[ (0 - 367); 1090; 77; (0 - 187); (0 - 102); 66; (0 - 36); 61 ]
+
+:= second_layer_0 () : array i32 = ;[ 842; 8; (0 - 896); 56; 35; 404 ]
+
+:= second_layer_1 () : array i32 = ;[ 456; 15; 523; (0 - 63); 28; 267 ]
+
+:= second_layer_2 () : array i32 = ;[ (0 - 322); 20; (0 - 88); (0 - 23); 47; 933 ]
+
+:= first_layer () : array (array i32) =
+    ;[ first_layer_0 (); first_layer_1 (); first_layer_2 (); first_layer_3 (); first_layer_4 (); first_layer_5 () ]
+
+:= second_layer () : array (array i32) = ;[ second_layer_0 (); second_layer_1 (); second_layer_2 () ]
+
+:= chunks () : array (array i32) = append (first_layer ()) (second_layer ())
+
+:~ ^ put_chunk (c : array i32) (at : i32) (i : i32) (w : network::weights) : network::weights =
+    ? i >= length c ?> w |: put_chunk c at (i + 1) (network::with_weight (at + i) (index c i) w)
+
+:~ ^ put_chunks (cs : array (array i32)) (k : i32) (at : i32) (w : network::weights) : network::weights =
+    ? k >= length cs ?> w |: put_chunks cs (k + 1) (at + length (index cs k)) (put_chunk (index cs k) at 0 w)
+
+:= student_weights () : network::weights = put_chunks (chunks ()) 0 0 (network::zero_weights ())
+
+:~ ^ sum_from (w : network::weights) (i : i32) (acc : i32) : i32 =
+    ? i >= network::weight_count ()
+    ?> acc
+    |: sum_from w (i + 1) (acc + network::weight w i)
+
+///> c
+:# the_frozen_student_matches_the_bc_freeze_run =
+    := w = student_weights ()
+    (network::weight w 0, network::weight w 65, sum_from w 0 0) |> _assert_eq ((0 - 937), 933, 4978)

@@ -20,6 +20,10 @@
 
 := now_ms () : i32 = $'g_clock.millis()' : i32
 
+:= tick_ms () : i32 = 100
+
+:= next_tick (f : () -> ()) : () = after (tick_ms ()) f
+
 := wall_seconds () : i32 = $'os.time()' : i32
 
 :~ env_text (name : string) (fallback : string) : string =
@@ -27,7 +31,7 @@
     ? value = "" ?> fallback |: value
 
 :~ env_i32 (name : string) (fallback : i32) : i32 =
-    optionm'::default_value fallback (convert::try_convert (sm'::trim (env::get_environment_variable name)))
+    parsed::env_number_or name fallback
 
 := seed_random_from_clock () : () = $'math.randomseed(os.time())' : ()
 
