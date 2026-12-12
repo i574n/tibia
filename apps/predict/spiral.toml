@@ -1,5 +1,5 @@
 packageDir = '../../deps/spiral/lib'
-packages = ['|core-', 'spiral-', '../../src-']
+packages = ['|core-', 'spiral-', '../../lib-']
 modules = '''
 predict
 lanes
@@ -54,4 +54,14 @@ es_gold_capguard_long
 es_gold_trace
 es_gold_capmargin
 armor_check
+predict_par
+statements
+sweep_rows
+cfr_trace
+clear_gpu
+bc_freeze
+is_softened
+sweep
+cfr_arena
+monster_camp
 '''

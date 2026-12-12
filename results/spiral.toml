@@ -2,6 +2,7 @@ packageDir = '../deps/spiral/lib'
 packages = ['|core-', 'spiral-']
 modules = '''
 table_rows
+oracle_rows
 rows/
     arena_results
     arena_results_cyclops

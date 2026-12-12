@@ -36,7 +36,7 @@
 := decision_made (b : beat) (t : tactic) (p : pack) : pack =
     := aimed = aimed_by b::camp t::order (decided_clock b p)
     := attackers = attackers_of aimed
-    heal_gate b (heals_now b t attackers aimed) (logged b t attackers aimed)
+    heal_check b (heals_now b t attackers aimed) (logged b t attackers aimed)
 
 := knight_prepared (b : beat) (t : tactic) (p : pack) : pack * bool =
     := h = p::hunter
@@ -57,8 +57,7 @@
     |: foe_awake_moves t p
 
 := foe_struck (t : turn) (awake : bool) (flipped : bool) (p : pack) : pack =
-    ? awake
-    ?>
+    ? awake ?>
         := k = kind_of t::index t::camp
         := struck = foe_strikes t k (creatures::stats_of k) p
         ? flipped ?> turned struck |: struck

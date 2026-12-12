@@ -1,0 +1,39 @@
+packageDir = '../deps/spiral/lib'
+packages = ['|core-', 'spiral-']
+modules = '''
+parsed
+geometry
+terrain
+vitality
+experience
+skills
+blessings
+coins
+quantity
+cooldowns
+vocations
+knight_spells
+readiness
+damage
+combat
+bestiary
+monsters
+monsters_check
+creatures
+catalog
+policy
+views
+search
+network
+typed_network
+hashed
+regret
+arena_cfr
+logprob
+soft_policy
+hunting_pack
+bc_dataset
+bc_train
+hunt_sim
+hunt_phases
+'''

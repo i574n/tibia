@@ -21,6 +21,7 @@ $env:TIBIA_SUMMON_AT = "$summonX, $summonY"
 $env:TIBIA_SUMMON_ORDERS = ($mix | ForEach-Object { '{0},{1},,{2}' -f $_.Name, $_.Count, $SpawnRadius }) -join ';'
 $summon = Join-Path $TibiaArenaTarget 'summon.lua'
 $kinds = @($mix | ForEach-Object { $_.Name })
+$vbotTargeting = [ordered]@{ targeting = @([ordered]@{ name = $kinds[0]; regex = "^($($kinds -join '|'))`$"; priority = 1; danger = 1; maxDistance = 10; keepDistanceRange = 1; anchorRange = 3; lureCount = 1; lureMin = 1; lureMax = 3; lureDelay = 250; delayFrom = 2; rePositionAmount = 5; closeLureAmount = 3; chase = $true; keepDistance = $false; anchor = $false; dontLoot = $true; lure = $false; lureCavebot = $false; faceMonster = $false; avoidAttacks = $false; dynamicLure = $false; dynamicLureDelay = $false; diamondArrows = $false; rePosition = $false; closeLure = $false; rpSafe = $false }); looting = [ordered]@{} } | ConvertTo-Json -Compress -Depth 5
 $MonsterCount = ($mix | Measure-Object -Property Count -Sum).Sum
 
 if (-not $ExternalWorld) {
@@ -95,7 +96,7 @@ try {
         if (Test-Path -LiteralPath $botDir) { Remove-Item -LiteralPath $botDir -Recurse -Force }
         Copy-Item (Join-Path $root 'otclient-src\mods\game_bot\default_configs\vBot_4.8') $botDir -Recurse
         New-Item -ItemType Directory -Force (Join-Path $botDir 'targetbot_configs'), (Join-Path $botDir 'storage') | Out-Null
-        $targeting = [IO.File]::ReadAllText((Join-Path $TibiaLive 'vbot-arena.json')).Replace('"name":"troll"', "`"name`":`"$($kinds[0])`"").Replace('"regex":"^troll$"', "`"regex`":`"^($($kinds -join '|'))`$`"")
+        $targeting = $vbotTargeting
         [IO.File]::WriteAllText((Join-Path $botDir 'targetbot_configs\arena.json'), $targeting)
         $profileSettings = { param($enabled) [ordered]@{ enabled = $enabled; spellTable = @(); itemTable = @(if ($enabled) { [ordered]@{ index = 1; item = 266; sign = '<'; origin = 'HP'; value = $HealBelow; enabled = $true } }); name = 'Profile #1'; Visible = $false; Cooldown = $true; Interval = $true; Conditions = $true; Delay = $true; MessageDelay = $false } }
         $healBot = [ordered]@{ currentHealBotProfile = 1; healbot = @((& $profileSettings $true), (& $profileSettings $false), (& $profileSettings $false), (& $profileSettings $false), (& $profileSettings $false)) } | ConvertTo-Json -Depth 6
@@ -122,7 +123,7 @@ try {
         }
         "== nExBot: pcall(dofile, ...) routed through SpiralBotDofile (apps/arena/bot_prelude.spi) in $shimmed files (the client's native dofile crashes when pcall calls it directly)"
         New-Item -ItemType Directory -Force (Join-Path $botDir 'targetbot_configs'), (Join-Path $botDir 'storage') | Out-Null
-        $targeting = [IO.File]::ReadAllText((Join-Path $TibiaLive 'vbot-arena.json')).Replace('"name":"troll"', "`"name`":`"$($kinds[0])`"").Replace('"regex":"^troll$"', "`"regex`":`"^($($kinds -join '|'))`$`"")
+        $targeting = $vbotTargeting
         [IO.File]::WriteAllText((Join-Path $botDir 'targetbot_configs\arena.json'), $targeting)
         $healPercent = [int]([Math]::Floor($HealBelow * 100 / $healthMax) - 1)
         $effectiveBelow = [Math]::Ceiling(($healPercent + 1) * $healthMax / 100)
@@ -143,35 +144,35 @@ try {
     if ($Ally) {
         $allyOut = Join-Path $root 'ally-gauge.out'
         $allyProfile = Join-Path $root 'ally-profile'
-        $gateFile = Join-Path $allyProfile 'login-gate'
+        $waitFile = Join-Path $allyProfile 'login-wait'
         New-Item -ItemType Directory -Force $allyProfile | Out-Null
-        if (Test-Path -LiteralPath $gateFile) { Remove-Item -LiteralPath $gateFile -Force }
+        if (Test-Path -LiteralPath $waitFile) { Remove-Item -LiteralPath $waitFile -Force }
         $env:TIBIA_ARENA_CHARACTER = $Ally
-        $env:TIBIA_LOGIN_GATE = $gateFile
+        $env:TIBIA_LOGIN_WAIT = $waitFile
         $allyRun = Start-Process pwsh -ArgumentList '-NoProfile', '-NonInteractive', '-File', (Join-Path $TibiaLive 'run-gauge.ps1'), '-Script', $gauge, '-TimeoutSeconds', $TimeoutSeconds, '-UserDir', $allyProfile -RedirectStandardOutput $allyOut -WindowStyle Hidden -PassThru
         $env:TIBIA_ARENA_CHARACTER = $null
-        $env:TIBIA_LOGIN_GATE = $null
-        $gate = Start-ThreadJob -ArgumentList $worldLog, $gateFile, $Ally -ScriptBlock {
+        $env:TIBIA_LOGIN_WAIT = $null
+        $loginWait = Start-ThreadJob -ArgumentList $worldLog, $waitFile, $Ally -ScriptBlock {
             param($log, $file, $ally)
             $deadline = (Get-Date).AddSeconds(180)
             while (-not (Select-String -LiteralPath $log -SimpleMatch 'Knight Sample has logged in.' -Quiet -ErrorAction SilentlyContinue)) {
-                if ((Get-Date) -gt $deadline) { return '== login gate: the knight login line did not appear within 180 s' }
+                if ((Get-Date) -gt $deadline) { return '== login wait: the knight login line did not appear within 180 s' }
                 Start-Sleep -Milliseconds 50
             }
             $opened = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
             [IO.File]::WriteAllText($file, '')
             while (-not (Select-String -LiteralPath $log -SimpleMatch "$ally has logged in." -Quiet -ErrorAction SilentlyContinue)) {
-                if ((Get-Date) -gt $deadline) { return "== login gate: opened at $opened ms, the ally login line did not appear" }
+                if ((Get-Date) -gt $deadline) { return "== login wait: opened at $opened ms, the ally login line did not appear" }
                 Start-Sleep -Milliseconds 50
             }
             $entered = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
-            "== login gate: opened at $opened ms, ally login line $($entered - $opened) ms after the knight's"
+            "== login wait: opened at $opened ms, ally login line $($entered - $opened) ms after the knight's"
         }
     }
     & (Join-Path $TibiaLive 'run-gauge.ps1') -Script $gauge -TimeoutSeconds $TimeoutSeconds
     if ($allyRun) {
         $allyRun.WaitForExit()
-        Receive-Job $gate -Wait -AutoRemoveJob
+        Receive-Job $loginWait -Wait -AutoRemoveJob
         "== ally log $allyOut"
     }
     Start-Sleep -Seconds 5

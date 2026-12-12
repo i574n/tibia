@@ -1,0 +1,80 @@
+///- --package .
+:# cuda_matmul_grad static =
+    :< sm'_operators
+
+:< sm'_operators
+
+:< cuda_common
+
+:~ cell (s : floats) (i : u32) : f32 = $'!s[!i]' : f32
+
+:~ ^ column_from (w : floats) (dout : floats) (n : u32) (d : u32) (j : u32) (i : u32) (acc : f32) : f32 =
+    ? i >= d ?> acc |: column_from w dout n d j (i + 1u32) (acc + cell dout i * cell w (i * n + j))
+
+:~ dx_lane (w : floats) (dout : floats) (dx : floats) (n : u32) (d : u32) : () =
+    := j = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? j < n ?> put dx j (column_from w dout n d j 0u32 (cell dx j))
+
+:~ dw_lane (x : floats) (dout : floats) (dw : floats) (n : u32) (d : u32) : () =
+    := k = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? k < n * d ?> put dw k (cell dw k + cell dout (k / n) * cell x (k % n))
+
+:= config_for (lanes : u32) : launch_config =
+    := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
+    $'!config.gridDim = (!lanes + 63) / 64' : ()
+    $'!config.blockDim = 64' : ()
+    config
+
+:= launch_check (err : launch_error) : () =
+    $'if (!err) { printf("cuda_matmul_grad launch %s", cudaGetErrorString(!err)); putchar(10); exit(7); }' : ()
+
+:~ launch_dx (w : floats) (dout : floats) (dx : floats) (n : u32) (d : u32) : () =
+    := dv = ~~> CudaDevice dx_lane w dout dx n d
+    := cfg = config_for n
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dv)' : launch_error)
+
+:~ launch_dw (x : floats) (dout : floats) (dw : floats) (n : u32) (d : u32) : () =
+    := dv = ~~> CudaDevice dw_lane x dout dw n d
+    := cfg = config_for (n * d)
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dv)' : launch_error)
+
+:~ ^ fill_from (p : floats) (count : u32) (salt : u32) (i : u32) : () =
+    ? i < count ?>
+        put p i (wave_value i salt)
+        fill_from p count salt (i + 1u32)
+
+:~ ^ twin_rows
+    (w : floats) (x : floats) (dout : floats) (dx : floats) (dw : floats) (n : u32) (d : u32) (i : u32)
+    : ()
+    =
+    ? i < d ?>
+        $'for (unsigned j = 0; j < !n; j++) { !dx[j] += !dout[!i] * !w[!i * !n + j]; \
+            !dw[!i * !n + j] += !dout[!i] * !x[j]; }' : ()
+        twin_rows w x dout dx dw n d (i + 1u32)
+
+:~ check_shape (n : u32) (d : u32) : f32 =
+    := w, x, dout = managed (n * d), managed n, managed d
+    := dx, dw, tx, tw = managed n, managed (n * d), managed n, managed (n * d)
+    fill_from w (n * d) 3u32 0u32
+    fill_from x n 5u32 0u32
+    fill_from dout d 7u32 0u32
+    launch_dx w dout dx n d
+    launch_dw x dout dw n d
+    $'if (cudaDeviceSynchronize()) exit(8)' : ()
+    twin_rows w x dout tx tw n d 0u32
+    := worst_x, worst_w = worst_from dx tx n 0u32 0.0f32, worst_from dw tw (n * d) 0u32 0.0f32
+    $'printf("shape n %u d %u worst_rel_dx %.3e worst_rel_dw %.3e", !n, !d, (double)!worst_x, (double)!worst_w); \
+        putchar(10)' : ()
+    ? worst_x > worst_w ?> worst_x |: worst_w
+
+:~ run_checks () : () =
+    := a, b, c = check_shape 288u32 288u32, check_shape 288u32 768u32, check_shape 768u32 288u32
+    := e, f, g = check_shape 768u32 2048u32, check_shape 2048u32 768u32, check_shape 288u32 32000u32
+    := worst = $'fmaxf(fmaxf(fmaxf(!a, !b), fmaxf(!c, !e)), fmaxf(!f, !g))' : f32
+    $'printf("CUDA-MATMUL-GRAD worst_rel %.3e %s", (double)!worst, !worst <= 1e-5f ? "PASS" : "FAIL"); putchar(10)' : ()
+    $'if (!worst > 1e-5f) exit(9)' : ()
+
+:= main () : i32 =
+    := vars = ~~> CudaHost run_checks ()
+    $'kernel(#vars)' : ()
+    0i32

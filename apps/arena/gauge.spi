@@ -81,11 +81,11 @@
 
 := game_master () : string = "GOD"
 
-:= login_gate () : string = client::env_text "TIBIA_LOGIN_GATE" ""
+:= login_wait_file () : string = client::env_text "TIBIA_LOGIN_WAIT" ""
 
-:= when_gate_opens (gate : string) (go : () -> ()) : () =
+:= when_file_appears (path : string) (go : () -> ()) : () =
     :~ ^ poll () : () =
-        ? gate = "" || file_system::file_exists gate
+        ? path = "" || file_system::file_exists path
         ?> go ()
         |: client::after 50 poll
     poll ()
@@ -104,8 +104,8 @@
         on_text = on_text
         }
 
-:= gated_entry (character : string) (on_text : text_handler) (ready : () -> ()) : () =
-    when_gate_opens (login_gate ()) \ () => entered character on_text ready
+:= entry_after_login_file (character : string) (on_text : text_handler) (ready : () -> ()) : () =
+    when_file_appears (login_wait_file ()) \ () => entered character on_text ready
 
 := kept_hidden () : () =
     keep_hidden ()
@@ -117,7 +117,7 @@
     : ()
     =
     kept_hidden ()
-    client::after 3000 \ () => gated_entry character on_text ready
+    client::after 3000 \ () => entry_after_login_file character on_text ready
     client::after timeout_ms on_timeout
 
 := started (ready : () -> ()) (timeout_ms : i32) : () =

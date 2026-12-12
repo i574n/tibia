@@ -7,17 +7,17 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../live/paths.ps1')
 if (!$LiveLogs) { $LiveLogs = $TibiaLogs }
-$kit = Join-Path $env:LOCALAPPDATA 'kit\bin\kit.exe'
+$rig = Join-Path $env:LOCALAPPDATA 'rig\bin\rig.exe'
 $zone = "$((Resolve-Path $Listing).Path):^(?<value>\d+,\d+) protection-zone$"
 function Measure-Seen([string[]] $paths, [string[]] $sections) {
     $rows = @()
     if ($paths) {
-        $out = @(& $kit table sequences @paths @sections --count 'samples=seen at \d+,\d+:' `
+        $out = @(& $rig table sequences @paths @sections --count 'samples=seen at \d+,\d+:' `
             --count 'knight=seen at (?<value>\d+,\d+):' --in-set "knight=$zone" `
             --count 'monsters= (?<value>\d+,\d+)' --count-in 'monsters=seen at \d+,\d+:(?<rest>.*)$' --in-set "monsters=$zone" 2>&1 |
             ForEach-Object { "$_" })
-        if ($LASTEXITCODE) { $out | Select-Object -Last 3; throw "pz-in-traces: kit table sequences exited $LASTEXITCODE" }
-        $rows = @($out | Where-Object { $_ -and $_ -notmatch '^(kit|rig) table ' } | ConvertFrom-Csv -Delimiter "`t")
+        if ($LASTEXITCODE) { $out | Select-Object -Last 3; throw "pz-in-traces: rig table sequences exited $LASTEXITCODE" }
+        $rows = @($out | Where-Object { $_ -and $_ -notmatch '^rig table ' } | ConvertFrom-Csv -Delimiter "`t")
     }
     [pscustomobject]@{
         runs = [math]::Max($rows.Count, 1)

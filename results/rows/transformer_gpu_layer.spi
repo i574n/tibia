@@ -1,128 +1,373 @@
 ///- --no-respell
-open table_rows
-inl table () =
-    Table (
-        "stories260K layer 0 forward oracle (layer_twin.c): attn 64, x1 64, hb 172, x2 64 at pos 1\n"
-        ^^ "attn\t0\tbe7cbc5c\t-0.246812284\nattn\t1\t3f28bd68\t0.65914011\nattn\t2\t3e1069ac\t0.141028106\n"
-        ^^ "attn\t3\tbcbda84e\t-0.023151543\nattn\t4\t3daf4536\t0.0855812281\nattn\t5\t3c980b8d\t0.0185601953\n"
-        ^^ "attn\t6\tbe33e406\t-0.175674528\nattn\t7\tbd86ffd5\t-0.0659176484\nattn\t8\tbe433d78\t-0.190664172\n"
-        ^^ "attn\t9\t3f08a5cf\t0.533780038\nattn\t10\t3ecda770\t0.401668072\nattn\t11\tbd1d10e6\t-0.0383461937\n"
-        ^^ "attn\t12\tbe03b6c5\t-0.128626898\nattn\t13\t3ca87c72\t0.0205671526\nattn\t14\tbe626172\t-0.221074849\n"
-        ^^ "attn\t15\t3d6c36af\t0.0576693378\nattn\t16\t3ef244df\t0.473181695\nattn\t17\t3e961ffb\t0.293212742\n"
-        ^^ "attn\t18\t3d7e17e2\t0.0620344952\nattn\t19\tbef54f08\t-0.479118586\nattn\t20\t3eb03f7d\t0.344234377\n"
-        ^^ "attn\t21\tbda15825\t-0.0787814036\nattn\t22\tbd9b24a3\t-0.0757534727\nattn\t23\tbeb09606\t-0.344894588\n"
-        ^^ "attn\t24\t3f050933\t0.519671619\nattn\t25\t3eca40b6\t0.395024955\nattn\t26\t3e39c3b0\t0.181410551\n"
-        ^^ "attn\t27\tbf052f91\t-0.520257056\nattn\t28\t3e75d8d4\t0.240084946\nattn\t29\tbdba905a\t-0.0910956413\n"
-        ^^ "attn\t30\tbdac88b4\t-0.0842451155\nattn\t31\tbe75a019\t-0.239868537\nattn\t32\t3b9ec928\t0.00484575704\n"
-        ^^ "attn\t33\tbdc9268a\t-0.0982180387\nattn\t34\tbdf12cce\t-0.117761239\nattn\t35\t3ecfd9dc\t0.40595901\n"
-        ^^ "attn\t36\tbd364ade\t-0.0445049927\nattn\t37\t3e3872f3\t0.180125996\nattn\t38\tbeb733f0\t-0.357818127\n"
-        ^^ "attn\t39\t3f2e4c2b\t0.680849731\nattn\t40\t3c7412ff\t0.0148971071\nattn\t41\tbdbf906a\t-0.0935371667\n"
-        ^^ "attn\t42\tbdcda2cc\t-0.100408167\nattn\t43\t3ecaecc7\t0.396337718\nattn\t44\tbd39b33d\t-0.0453369506\n"
-        ^^ "attn\t45\t3e421c4a\t0.189561039\nattn\t46\tbeb2aad9\t-0.348959714\nattn\t47\t3f2ca48f\t0.674385965\n"
-        ^^ "attn\t48\tbd35f810\t-0.044426024\nattn\t49\t3d065648\t0.032797128\nattn\t50\t3de9da1d\t0.114185549\n"
-        ^^ "attn\t51\t3e23d3ee\t0.159988135\nattn\t52\tbe7b0087\t-0.245119199\nattn\t53\t3ea5027e\t0.322284639\n"
-        ^^ "attn\t54\tbe9923f8\t-0.299102545\nattn\t55\t3e77582f\t0.241547331\nattn\t56\tbd0fafda\t-0.0350798145\n"
-        ^^ "attn\t57\tbccb2949\t-0.0247999597\nattn\t58\t3e77b9c1\t0.241919532\nattn\t59\t3e1c9455\t0.152909592\n"
-        ^^ "attn\t60\tbebb5d3b\t-0.365945667\nattn\t61\t3ed0492f\t0.406808347\nattn\t62\tbeaa56b9\t-0.332692891\n"
-        ^^ "attn\t63\t3e507070\t0.203553915\nx1\t0\tbe81d2d4\t-0.253561616\nx1\t1\t3f17e493\t0.593331516\n"
-        ^^ "x1\t2\t3e14790f\t0.144993052\nx1\t3\t3e8b4b9f\t0.272061318\nx1\t4\tbd6984cc\t-0.0570114106\n"
-        ^^ "x1\t5\t3e0c47aa\t0.136992127\nx1\t6\tbe374799\t-0.178984061\nx1\t7\tbca86ece\t-0.0205606483\n"
-        ^^ "x1\t8\t3eda9cda\t0.426977932\nx1\t9\t3e6da440\t0.232071877\nx1\t10\tbe876134\t-0.264413476\n"
-        ^^ "x1\t11\tbf329526\t-0.697588325\nx1\t12\t3e48dbef\t0.19615148\nx1\t13\tbe97b0f4\t-0.29627192\n"
-        ^^ "x1\t14\tbe313ea1\t-0.173090473\nx1\t15\t3e775d26\t0.241566271\nx1\t16\tbde4149a\t-0.111367419\n"
-        ^^ "x1\t17\t3e6db9a8\t0.232153535\nx1\t18\tbf2f1376\t-0.6838907\nx1\t19\t3ef191ea\t0.471816361\n"
-        ^^ "x1\t20\t3f81e612\t1.01483369\nx1\t21\tbf53eabb\t-0.827800453\nx1\t22\t3ed9ce74\t0.425403237\n"
-        ^^ "x1\t23\t3f0b16ac\t0.543314695\nx1\t24\tbf078ee0\t-0.529523849\nx1\t25\t3d01a007\t0.0316467546\n"
-        ^^ "x1\t26\tbf5e24b0\t-0.867747307\nx1\t27\t3eb8681c\t0.360169291\nx1\t28\tbebe11f4\t-0.371230721\n"
-        ^^ "x1\t29\t3e227278\t0.158639789\nx1\t30\tbb1f5d00\t-0.00243169069\nx1\t31\tbe5be4b1\t-0.214739576\n"
-        ^^ "x1\t32\tbe6eec09\t-0.233322278\nx1\t33\tbf04abef\t-0.518248498\nx1\t34\t3d66ad33\t0.0563175194\n"
-        ^^ "x1\t35\t3f3ae4bf\t0.730052888\nx1\t36\tbd87e449\t-0.0663533881\nx1\t37\t3cb81ea4\t0.0224755481\n"
-        ^^ "x1\t38\tbf530033\t-0.82422179\nx1\t39\t3e5d52bc\t0.216135919\nx1\t40\tbec3de2f\t-0.382554501\n"
-        ^^ "x1\t41\t3e14ff97\t0.145506248\nx1\t42\tbe7a7a3e\t-0.244606942\nx1\t43\tbc740cd8\t-0.0148956403\n"
-        ^^ "x1\t44\t3e08c92f\t0.133579955\nx1\t45\t3d88c78d\t0.0667868629\nx1\t46\tbf068c8b\t-0.525582016\n"
-        ^^ "x1\t47\t3e1d140e\t0.153396815\nx1\t48\t3cfdfbc2\t0.0310038365\nx1\t49\tbe0b58de\t-0.136081189\n"
-        ^^ "x1\t50\t3e78203a\t0.242310435\nx1\t51\tbecd1a52\t-0.400591433\nx1\t52\t3f060b1e\t0.523607135\n"
-        ^^ "x1\t53\t3eba3b3f\t0.363733262\nx1\t54\tbd9a10f5\t-0.0752276555\nx1\t55\t3e93a3b0\t0.288358212\n"
-        ^^ "x1\t56\tbdaebe04\t-0.0853233635\nx1\t57\tbce98a8a\t-0.0285084434\nx1\t58\tbf260781\t-0.648552001\n"
-        ^^ "x1\t59\t3f27d3fc\t0.655578375\nx1\t60\tbdfda9e3\t-0.123859189\nx1\t61\tbea7ec79\t-0.327976018\n"
-        ^^ "x1\t62\tbe698f06\t-0.228084654\nx1\t63\tbf0de04d\t-0.554203808\nhb\t0\tbc6467cd\t-0.0139407637\n"
-        ^^ "hb\t1\tbc56dbb4\t-0.0131139047\nhb\t2\tbdc27602\t-0.0949516445\nhb\t3\tbdd6bcf9\t-0.104852624\n"
-        ^^ "hb\t4\tbd218249\t-0.0394308902\nhb\t5\t3f319377\t0.693656385\nhb\t6\tbd3180e2\t-0.0433358029\n"
-        ^^ "hb\t7\tbe984808\t-0.297424555\nhb\t8\tbe5e9319\t-0.217358008\nhb\t9\t3e99a8de\t0.300116479\n"
-        ^^ "hb\t10\tbe42efc2\t-0.190367728\nhb\t11\t39c2d0b8\t0.000371580711\nhb\t12\tbd435677\t-0.0476898812\n"
-        ^^ "hb\t13\tbdce1b3a\t-0.100637868\nhb\t14\tbcd78a98\t-0.0263112038\nhb\t15\t3ed81677\t0.422046393\n"
-        ^^ "hb\t16\t3da255c1\t0.0792651251\nhb\t17\tbce6ad5c\t-0.0281588361\nhb\t18\t3d0a7a29\t0.0338079073\n"
-        ^^ "hb\t19\t3d9dbb58\t0.0770174861\nhb\t20\t3ef7bf45\t0.483881146\nhb\t21\t3cb5459f\t0.0221279245\n"
-        ^^ "hb\t22\t3d3ea395\t0.0465427227\nhb\t23\tbdac37e8\t-0.0840910077\nhb\t24\t3ebca5bc\t0.368451953\n"
-        ^^ "hb\t25\t3e89fc72\t0.26950413\nhb\t26\tbef72d99\t-0.482769758\nhb\t27\t3d8fe4b0\t0.0702604055\n"
-        ^^ "hb\t28\t3e1df273\t0.154245183\nhb\t29\tbf2e7c3b\t-0.681583107\nhb\t30\tbd743977\t-0.0596251152\n"
-        ^^ "hb\t31\tbda82f7e\t-0.0821218342\nhb\t32\t3cbc7ba8\t0.0230081826\nhb\t33\tbce77f50\t-0.0282589495\n"
-        ^^ "hb\t34\tbec1e50e\t-0.378700674\nhb\t35\tbf9640dd\t-1.17385447\nhb\t36\tbc48c731\t-0.0122545222\n"
-        ^^ "hb\t37\tbf363b62\t-0.71184361\nhb\t38\tbf269e2d\t-0.650851071\nhb\t39\tbacf2a1c\t-0.00158053963\n"
-        ^^ "hb\t40\tbf50ac0e\t-0.815125346\nhb\t41\t3dc9f78f\t0.0986167118\nhb\t42\t3f1dc2f4\t0.616255999\n"
-        ^^ "hb\t43\t39bf2f06\t0.000364653941\nhb\t44\tbeaa637c\t-0.332790256\nhb\t45\t3c29555f\t0.0103352955\n"
-        ^^ "hb\t46\tbba08725\t-0.00489892298\nhb\t47\tbcf9f554\t-0.0305124894\nhb\t48\tbd402abb\t-0.046915751\n"
-        ^^ "hb\t49\tbe364928\t-0.178013444\nhb\t50\t3cd8dc23\t0.0264721569\nhb\t51\tbd841248\t-0.0644879937\n"
-        ^^ "hb\t52\t3dfa9987\t0.122363143\nhb\t53\tbe55e8f3\t-0.208896443\nhb\t54\tbe5aa420\t-0.213516712\n"
-        ^^ "hb\t55\t3f4d153a\t0.801105142\nhb\t56\t3fa8fc3a\t1.32019734\nhb\t57\t3e3bfbbf\t0.183577523\n"
-        ^^ "hb\t58\tbdfaf274\t-0.122532755\nhb\t59\tbe05a982\t-0.130529433\nhb\t60\t3dd9a939\t0.106279798\n"
-        ^^ "hb\t61\t3d14dbf5\t0.0363425799\nhb\t62\tbdf1e825\t-0.118118562\nhb\t63\t3cefa7e0\t0.0292548537\n"
-        ^^ "hb\t64\tbf0fd763\t-0.561880291\nhb\t65\t3cdfbe83\t0.0273125228\nhb\t66\t3f358b2d\t0.709154904\n"
-        ^^ "hb\t67\tbe671fcb\t-0.225707218\nhb\t68\t3c44ff8b\t0.0120238168\nhb\t69\t3f158e1c\t0.584199667\n"
-        ^^ "hb\t70\tbd822f52\t-0.0635668188\nhb\t71\t3ea5df95\t0.323971421\nhb\t72\t3d1ebb5b\t0.0387528948\n"
-        ^^ "hb\t73\tbe536efa\t-0.206478029\nhb\t74\tbd4d8f47\t-0.050185468\nhb\t75\tbc7659ba\t-0.0150360409\n"
-        ^^ "hb\t76\tbf15a13f\t-0.58449167\nhb\t77\tbf056b4e\t-0.52116859\nhb\t78\t3e09809e\t0.134279698\n"
-        ^^ "hb\t79\tbd8ba0b6\t-0.0681776255\nhb\t80\tbd44b19e\t-0.0480209514\nhb\t81\t3f0b9d36\t0.545367599\n"
-        ^^ "hb\t82\tbd9aa2d2\t-0.0755058676\nhb\t83\tbfc5c518\t-1.54507732\nhb\t84\tbe6a2a93\t-0.228678033\n"
-        ^^ "hb\t85\tbe1a75d1\t-0.150840059\nhb\t86\tbd907b27\t-0.0705473945\nhb\t87\t3cc42905\t0.0239453409\n"
-        ^^ "hb\t88\t3e467139\t0.193791285\nhb\t89\tbe333b32\t-0.1750305\nhb\t90\t3dc66ba8\t0.0968850255\n"
-        ^^ "hb\t91\tbd4f1e8a\t-0.0505662337\nhb\t92\tbfbe218f\t-1.48539913\nhb\t93\t3e70b7bf\t0.235075936\n"
-        ^^ "hb\t94\t3d94b874\t0.0726174414\nhb\t95\tbd43c5b6\t-0.0477959737\nhb\t96\tbf3f8c2f\t-0.748232782\n"
-        ^^ "hb\t97\t3eabdecc\t0.33568418\nhb\t98\t3bbb1507\t0.00570929376\nhb\t99\tbd2d5a77\t-0.0423226021\n"
-        ^^ "hb\t100\tbe60b8d7\t-0.219455108\nhb\t101\tbea749c8\t-0.326734781\nhb\t102\tbe0ca037\t-0.137329921\n"
-        ^^ "hb\t103\t3da81117\t0.0820638463\nhb\t104\t3d2dedd5\t0.0424631424\nhb\t105\t3bf53e89\t0.00748426141\n"
-        ^^ "hb\t106\t3b19c961\t0.00234659784\nhb\t107\tbe3fd184\t-0.187322676\nhb\t108\tbd146e12\t-0.0362377837\n"
-        ^^ "hb\t109\t3bf21bbd\t0.00738856057\nhb\t110\tbc18c129\t-0.00932339672\nhb\t111\t3e08ac59\t0.133469954\n"
-        ^^ "hb\t112\tbbb77786\t-0.0055989651\nhb\t113\t3e0d03b0\t0.137709379\nhb\t114\t3d76b719\t0.0602332093\n"
-        ^^ "hb\t115\t3c51d5e2\t0.0128073413\nhb\t116\tbd3c20fc\t-0.0459298939\nhb\t117\t3d911571\t0.0708416775\n"
-        ^^ "hb\t118\t3dad38de\t0.0845811218\nhb\t119\tbe154c55\t-0.145798996\nhb\t120\tbd173242\t-0.036913164\n"
-        ^^ "hb\t121\t3eebe914\t0.46076262\nhb\t122\t3c012acf\t0.00788374152\nhb\t123\t3d815480\t0.0631494522\n"
-        ^^ "hb\t124\t3db3c4bb\t0.0877775773\nhb\t125\t3d331cc9\t0.0437286235\nhb\t126\tbe6b8063\t-0.229981944\n"
-        ^^ "hb\t127\tbe122777\t-0.142728671\nhb\t128\tbe9b9ff1\t-0.303954631\nhb\t129\tbd67c51f\t-0.0565844737\n"
-        ^^ "hb\t130\t3d86637f\t0.0656194612\nhb\t131\t3ecf4752\t0.404841006\nhb\t132\t3e1d96d8\t0.153895736\n"
-        ^^ "hb\t133\tbd27839f\t-0.040897008\nhb\t134\tbf921e08\t-1.14154148\nhb\t135\tbdbd7b88\t-0.0925207734\n"
-        ^^ "hb\t136\tbc5e419f\t-0.01356545\nhb\t137\tbe808282\t-0.250995696\nhb\t138\t3e7224c0\t0.236468315\n"
-        ^^ "hb\t139\tbdb7bd2a\t-0.0897162706\nhb\t140\tbc96825f\t-0.0183727127\nhb\t141\tbd671f16\t-0.0564261302\n"
-        ^^ "hb\t142\t3dbfe094\t0.0936900675\nhb\t143\tbdb227c1\t-0.0869898871\nhb\t144\tbe0360e8\t-0.128299356\n"
-        ^^ "hb\t145\t3ef17d03\t0.471656889\nhb\t146\tbec68ba2\t-0.387784064\nhb\t147\tbce3d31f\t-0.0278106313\n"
-        ^^ "hb\t148\t3d983584\t0.074320823\nhb\t149\tbd4e2231\t-0.0503255762\nhb\t150\tbee3c6bf\t-0.444875687\n"
-        ^^ "hb\t151\t3ea7d04d\t0.327761084\nhb\t152\tbd141908\t-0.0361566842\nhb\t153\tbdf71955\t-0.120653786\n"
-        ^^ "hb\t154\t3e629208\t0.22126019\nhb\t155\tbf58e4e5\t-0.847242653\nhb\t156\t3ea51602\t0.322433531\n"
-        ^^ "hb\t157\t3c07adb3\t0.00828115921\nhb\t158\t3c3c2133\t0.0114825247\nhb\t159\t3e2d266a\t0.169091851\n"
-        ^^ "hb\t160\t3c4b32bf\t0.0124022355\nhb\t161\t3d0b5803\t0.0340194814\nhb\t162\t3e8940b4\t0.268071771\n"
-        ^^ "hb\t163\tb944661e\t-0.000187300582\nhb\t164\tbf25375a\t-0.645375848\nhb\t165\t3e68dab9\t0.227396861\n"
-        ^^ "hb\t166\tbe036e3b\t-0.128350183\nhb\t167\tbcaaa433\t-0.0208302494\nhb\t168\tbf0eb344\t-0.557422876\n"
-        ^^ "hb\t169\t3da1816d\t0.0788601413\nhb\t170\t3da87af6\t0.0822657794\nhb\t171\tc1243bd6\t-10.2646084\n"
-        ^^ "x2\t0\tbf67ae03\t-0.904998958\nx2\t1\t3f47426b\t0.778357208\nx2\t2\tbf037212\t-0.513459325\n"
-        ^^ "x2\t3\t3f280924\t0.656389475\nx2\t4\t40016d64\t2.02230167\nx2\t5\tbfd3203f\t-1.64942157\n"
-        ^^ "x2\t6\tbfe8b047\t-1.81787956\nx2\t7\t3e14eb11\t0.145427957\nx2\t8\tbe8077b6\t-0.250913322\n"
-        ^^ "x2\t9\tbf2062d4\t-0.626507998\nx2\t10\t3f3d3f7a\t0.739249825\nx2\t11\tc048156a\t-3.12630701\n"
-        ^^ "x2\t12\t40502f7e\t3.25289869\nx2\t13\t3e8b4ad4\t0.272055268\nx2\t14\tbfa6e6b2\t-1.30391526\n"
-        ^^ "x2\t15\tc02a2d05\t-2.65899777\nx2\t16\t3e8f4290\t0.279804707\nx2\t17\tbf0e89c4\t-0.556789637\n"
-        ^^ "x2\t18\t4024ad38\t2.57307243\nx2\t19\tbfb12bf8\t-1.38415432\nx2\t20\tbf6ade76\t-0.917456985\n"
-        ^^ "x2\t21\t3ecbfdd2\t0.39842087\nx2\t22\t4003146f\t2.04812217\nx2\t23\tbf8da454\t-1.1065774\n"
-        ^^ "x2\t24\t3e82ee4e\t0.25572437\nx2\t25\t3db41c8d\t0.0879450813\nx2\t26\tbf8f03c6\t-1.11730266\n"
-        ^^ "x2\t27\tbe6ce644\t-0.231347144\nx2\t28\t3f34f61e\t0.70688045\nx2\t29\tbffa3af5\t-1.95492423\n"
-        ^^ "x2\t30\t3f590e94\t0.847878695\nx2\t31\t3f0b7091\t0.544686377\nx2\t32\tc00043f6\t-2.00414801\n"
-        ^^ "x2\t33\t3f8f453a\t1.11930013\nx2\t34\tbe3a9f76\t-0.18224892\nx2\t35\tbfe77e94\t-1.80855036\n"
-        ^^ "x2\t36\t3f0873e6\t0.53301847\nx2\t37\tc008a9fa\t-2.13537455\nx2\t38\t3d51c320\t0.0512114763\n"
-        ^^ "x2\t39\tbf212f21\t-0.62962538\nx2\t40\tbf11f484\t-0.570137262\nx2\t41\t3de04b20\t0.10951829\n"
-        ^^ "x2\t42\tbbc37560\t-0.00596491992\nx2\t43\t3fd711f6\t1.68023562\nx2\t44\tbf1afc66\t-0.605413795\n"
-        ^^ "x2\t45\t3e4a0cf8\t0.197315097\nx2\t46\tbf9cc0b0\t-1.22463036\nx2\t47\tbff6cd22\t-1.92813516\n"
-        ^^ "x2\t48\tbf75d7df\t-0.960325181\nx2\t49\t3fe6cfd8\t1.80321789\nx2\t50\t3e3df385\t0.185499266\n"
-        ^^ "x2\t51\tc0998dd8\t-4.79856491\nx2\t52\t3ec5428b\t0.385273308\nx2\t53\t3f93b337\t1.1539067\n"
-        ^^ "x2\t54\tbedaa9a7\t-0.427075595\nx2\t55\t3fdd9ad8\t1.73128796\nx2\t56\t403f8f07\t2.9931047\n"
-        ^^ "x2\t57\t3f6ddfe4\t0.92919755\nx2\t58\tbf793d5c\t-0.97359252\nx2\t59\t3d316000\t0.0433044434\n"
-        ^^ "x2\t60\t3f5090b8\t0.814708233\nx2\t61\tbdb88106\t-0.0900898427\nx2\t62\tc00e35cd\t-2.22203374\n"
-        ^^ "x2\t63\tbe3b48e2\t-0.182895213\n"
-    )
+open oracle_rows
+inl table () : oracle_table =
+    {
+        about = "stories260K layer 0 forward oracle (layer_twin.c): attn 64, x1 64, hb 172, x2 64 at pos 1"
+        rows =
+            ;[
+                Value { kind = KindAttn; index = 0i32; bits = 3195845724u32 }
+                Value { kind = KindAttn; index = 1i32; bits = 1059634536u32 }
+                Value { kind = KindAttn; index = 2i32; bits = 1041263020u32 }
+                Value { kind = KindAttn; index = 3i32; bits = 3166545998u32 }
+                Value { kind = KindAttn; index = 4i32; bits = 1034896694u32 }
+                Value { kind = KindAttn; index = 5i32; bits = 1016597389u32 }
+                Value { kind = KindAttn; index = 6i32; bits = 3191071750u32 }
+                Value { kind = KindAttn; index = 7i32; bits = 3179741141u32 }
+                Value { kind = KindAttn; index = 8i32; bits = 3192077688u32 }
+                Value { kind = KindAttn; index = 9i32; bits = 1057531343u32 }
+                Value { kind = KindAttn; index = 10i32; bits = 1053665136u32 }
+                Value { kind = KindAttn; index = 11i32; bits = 3172798694u32 }
+                Value { kind = KindAttn; index = 12i32; bits = 3187914437u32 }
+                Value { kind = KindAttn; index = 13i32; bits = 1017674866u32 }
+                Value { kind = KindAttn; index = 14i32; bits = 3194118514u32 }
+                Value { kind = KindAttn; index = 15i32; bits = 1030502063u32 }
+                Value { kind = KindAttn; index = 16i32; bits = 1056064735u32 }
+                Value { kind = KindAttn; index = 17i32; bits = 1050025979u32 }
+                Value { kind = KindAttn; index = 18i32; bits = 1031673826u32 }
+                Value { kind = KindAttn; index = 19i32; bits = 3203747592u32 }
+                Value { kind = KindAttn; index = 20i32; bits = 1051737981u32 }
+                Value { kind = KindAttn; index = 21i32; bits = 3181467685u32 }
+                Value { kind = KindAttn; index = 22i32; bits = 3181061283u32 }
+                Value { kind = KindAttn; index = 23i32; bits = 3199243782u32 }
+                Value { kind = KindAttn; index = 24i32; bits = 1057294643u32 }
+                Value { kind = KindAttn; index = 25i32; bits = 1053442230u32 }
+                Value { kind = KindAttn; index = 26i32; bits = 1043973040u32 }
+                Value { kind = KindAttn; index = 27i32; bits = 3204788113u32 }
+                Value { kind = KindAttn; index = 28i32; bits = 1047910612u32 }
+                Value { kind = KindAttn; index = 29i32; bits = 3183120474u32 }
+                Value { kind = KindAttn; index = 30i32; bits = 3182201012u32 }
+                Value { kind = KindAttn; index = 31i32; bits = 3195379737u32 }
+                Value { kind = KindAttn; index = 32i32; bits = 1000261928u32 }
+                Value { kind = KindAttn; index = 33i32; bits = 3184076426u32 }
+                Value { kind = KindAttn; index = 34i32; bits = 3186699470u32 }
+                Value { kind = KindAttn; index = 35i32; bits = 1053809116u32 }
+                Value { kind = KindAttn; index = 36i32; bits = 3174451934u32 }
+                Value { kind = KindAttn; index = 37i32; bits = 1043886835u32 }
+                Value { kind = KindAttn; index = 38i32; bits = 3199677424u32 }
+                Value { kind = KindAttn; index = 39i32; bits = 1059998763u32 }
+                Value { kind = KindAttn; index = 40i32; bits = 1014239999u32 }
+                Value { kind = KindAttn; index = 41i32; bits = 3183448170u32 }
+                Value { kind = KindAttn; index = 42i32; bits = 3184370380u32 }
+                Value { kind = KindAttn; index = 43i32; bits = 1053486279u32 }
+                Value { kind = KindAttn; index = 44i32; bits = 3174675261u32 }
+                Value { kind = KindAttn; index = 45i32; bits = 1044520010u32 }
+                Value { kind = KindAttn; index = 46i32; bits = 3199380185u32 }
+                Value { kind = KindAttn; index = 47i32; bits = 1059890319u32 }
+                Value { kind = KindAttn; index = 48i32; bits = 3174430736u32 }
+                Value { kind = KindAttn; index = 49i32; bits = 1023825480u32 }
+                Value { kind = KindAttn; index = 50i32; bits = 1038735901u32 }
+                Value { kind = KindAttn; index = 51i32; bits = 1042535406u32 }
+                Value { kind = KindAttn; index = 52i32; bits = 3195732103u32 }
+                Value { kind = KindAttn; index = 53i32; bits = 1051001470u32 }
+                Value { kind = KindAttn; index = 54i32; bits = 3197707256u32 }
+                Value { kind = KindAttn; index = 55i32; bits = 1048008751u32 }
+                Value { kind = KindAttn; index = 56i32; bits = 3171921882u32 }
+                Value { kind = KindAttn; index = 57i32; bits = 3167430985u32 }
+                Value { kind = KindAttn; index = 58i32; bits = 1048033729u32 }
+                Value { kind = KindAttn; index = 59i32; bits = 1042060373u32 }
+                Value { kind = KindAttn; index = 60i32; bits = 3199950139u32 }
+                Value { kind = KindAttn; index = 61i32; bits = 1053837615u32 }
+                Value { kind = KindAttn; index = 62i32; bits = 3198834361u32 }
+                Value { kind = KindAttn; index = 63i32; bits = 1045459056u32 }
+                Value { kind = KindX1; index = 0i32; bits = 3196179156u32 }
+                Value { kind = KindX1; index = 1i32; bits = 1058530451u32 }
+                Value { kind = KindX1; index = 2i32; bits = 1041529103u32 }
+                Value { kind = KindX1; index = 3i32; bits = 1049316255u32 }
+                Value { kind = KindX1; index = 4i32; bits = 3177809100u32 }
+                Value { kind = KindX1; index = 5i32; bits = 1040992170u32 }
+                Value { kind = KindX1; index = 6i32; bits = 3191293849u32 }
+                Value { kind = KindX1; index = 7i32; bits = 3165155022u32 }
+                Value { kind = KindX1; index = 8i32; bits = 1054514394u32 }
+                Value { kind = KindX1; index = 9i32; bits = 1047372864u32 }
+                Value { kind = KindX1; index = 10i32; bits = 3196543284u32 }
+                Value { kind = KindX1; index = 11i32; bits = 3207763238u32 }
+                Value { kind = KindX1; index = 12i32; bits = 1044962287u32 }
+                Value { kind = KindX1; index = 13i32; bits = 3197612276u32 }
+                Value { kind = KindX1; index = 14i32; bits = 3190898337u32 }
+                Value { kind = KindX1; index = 15i32; bits = 1048010022u32 }
+                Value { kind = KindX1; index = 16i32; bits = 3185841306u32 }
+                Value { kind = KindX1; index = 17i32; bits = 1047378344u32 }
+                Value { kind = KindX1; index = 18i32; bits = 3207533430u32 }
+                Value { kind = KindX1; index = 19i32; bits = 1056018922u32 }
+                Value { kind = KindX1; index = 20i32; bits = 1065477650u32 }
+                Value { kind = KindX1; index = 21i32; bits = 3209947835u32 }
+                Value { kind = KindX1; index = 22i32; bits = 1054461556u32 }
+                Value { kind = KindX1; index = 23i32; bits = 1057691308u32 }
+                Value { kind = KindX1; index = 24i32; bits = 3204943584u32 }
+                Value { kind = KindX1; index = 25i32; bits = 1023516679u32 }
+                Value { kind = KindX1; index = 26i32; bits = 3210618032u32 }
+                Value { kind = KindX1; index = 27i32; bits = 1052272668u32 }
+                Value { kind = KindX1; index = 28i32; bits = 3200127476u32 }
+                Value { kind = KindX1; index = 29i32; bits = 1042444920u32 }
+                Value { kind = KindX1; index = 30i32; bits = 3139394816u32 }
+                Value { kind = KindX1; index = 31i32; bits = 3193693361u32 }
+                Value { kind = KindX1; index = 32i32; bits = 3194940425u32 }
+                Value { kind = KindX1; index = 33i32; bits = 3204754415u32 }
+                Value { kind = KindX1; index = 34i32; bits = 1030139187u32 }
+                Value { kind = KindX1; index = 35i32; bits = 1060824255u32 }
+                Value { kind = KindX1; index = 36i32; bits = 3179799625u32 }
+                Value { kind = KindX1; index = 37i32; bits = 1018699428u32 }
+                Value { kind = KindX1; index = 38i32; bits = 3209887795u32 }
+                Value { kind = KindX1; index = 39i32; bits = 1046303420u32 }
+                Value { kind = KindX1; index = 40i32; bits = 3200507439u32 }
+                Value { kind = KindX1; index = 41i32; bits = 1041563543u32 }
+                Value { kind = KindX1; index = 42i32; bits = 3195697726u32 }
+                Value { kind = KindX1; index = 43i32; bits = 3161722072u32 }
+                Value { kind = KindX1; index = 44i32; bits = 1040763183u32 }
+                Value { kind = KindX1; index = 45i32; bits = 1032374157u32 }
+                Value { kind = KindX1; index = 46i32; bits = 3204877451u32 }
+                Value { kind = KindX1; index = 47i32; bits = 1042093070u32 }
+                Value { kind = KindX1; index = 48i32; bits = 1023278018u32 }
+                Value { kind = KindX1; index = 49i32; bits = 3188414686u32 }
+                Value { kind = KindX1; index = 50i32; bits = 1048059962u32 }
+                Value { kind = KindX1; index = 51i32; bits = 3201112658u32 }
+                Value { kind = KindX1; index = 52i32; bits = 1057360670u32 }
+                Value { kind = KindX1; index = 53i32; bits = 1052392255u32 }
+                Value { kind = KindX1; index = 54i32; bits = 3180990709u32 }
+                Value { kind = KindX1; index = 55i32; bits = 1049863088u32 }
+                Value { kind = KindX1; index = 56i32; bits = 3182345732u32 }
+                Value { kind = KindX1; index = 57i32; bits = 3169421962u32 }
+                Value { kind = KindX1; index = 58i32; bits = 3206940545u32 }
+                Value { kind = KindX1; index = 59i32; bits = 1059574780u32 }
+                Value { kind = KindX1; index = 60i32; bits = 3187517923u32 }
+                Value { kind = KindX1; index = 61i32; bits = 3198676089u32 }
+                Value { kind = KindX1; index = 62i32; bits = 3194588934u32 }
+                Value { kind = KindX1; index = 63i32; bits = 3205357645u32 }
+                Value { kind = KindHb; index = 0i32; bits = 3160696781u32 }
+                Value { kind = KindHb; index = 1i32; bits = 3159808948u32 }
+                Value { kind = KindHb; index = 2i32; bits = 3183638018u32 }
+                Value { kind = KindHb; index = 3i32; bits = 3184966905u32 }
+                Value { kind = KindHb; index = 4i32; bits = 3173089865u32 }
+                Value { kind = KindHb; index = 5i32; bits = 1060213623u32 }
+                Value { kind = KindHb; index = 6i32; bits = 3174138082u32 }
+                Value { kind = KindHb; index = 7i32; bits = 3197650952u32 }
+                Value { kind = KindHb; index = 8i32; bits = 3193869081u32 }
+                Value { kind = KindHb; index = 9i32; bits = 1050257630u32 }
+                Value { kind = KindHb; index = 10i32; bits = 3192057794u32 }
+                Value { kind = KindHb; index = 11i32; bits = 969068728u32 }
+                Value { kind = KindHb; index = 12i32; bits = 3175306871u32 }
+                Value { kind = KindHb; index = 13i32; bits = 3184401210u32 }
+                Value { kind = KindHb; index = 14i32; bits = 3168242328u32 }
+                Value { kind = KindHb; index = 15i32; bits = 1054348919u32 }
+                Value { kind = KindHb; index = 16i32; bits = 1034048961u32 }
+                Value { kind = KindHb; index = 17i32; bits = 3169234268u32 }
+                Value { kind = KindHb; index = 18i32; bits = 1024096809u32 }
+                Value { kind = KindHb; index = 19i32; bits = 1033747288u32 }
+                Value { kind = KindHb; index = 20i32; bits = 1056423749u32 }
+                Value { kind = KindHb; index = 21i32; bits = 1018512799u32 }
+                Value { kind = KindHb; index = 22i32; bits = 1027515285u32 }
+                Value { kind = KindHb; index = 23i32; bits = 3182180328u32 }
+                Value { kind = KindHb; index = 24i32; bits = 1052550588u32 }
+                Value { kind = KindHb; index = 25i32; bits = 1049230450u32 }
+                Value { kind = KindHb; index = 26i32; bits = 3203870105u32 }
+                Value { kind = KindHb; index = 27i32; bits = 1032840368u32 }
+                Value { kind = KindHb; index = 28i32; bits = 1042150003u32 }
+                Value { kind = KindHb; index = 29i32; bits = 3207494715u32 }
+                Value { kind = KindHb; index = 30i32; bits = 3178510711u32 }
+                Value { kind = KindHb; index = 31i32; bits = 3181916030u32 }
+                Value { kind = KindHb; index = 32i32; bits = 1018985384u32 }
+                Value { kind = KindHb; index = 33i32; bits = 3169288016u32 }
+                Value { kind = KindHb; index = 34i32; bits = 3200378126u32 }
+                Value { kind = KindHb; index = 35i32; bits = 3214295261u32 }
+                Value { kind = KindHb; index = 36i32; bits = 3158886193u32 }
+                Value { kind = KindHb; index = 37i32; bits = 3208002402u32 }
+                Value { kind = KindHb; index = 38i32; bits = 3206979117u32 }
+                Value { kind = KindHb; index = 39i32; bits = 3134138908u32 }
+                Value { kind = KindHb; index = 40i32; bits = 3209735182u32 }
+                Value { kind = KindHb; index = 41i32; bits = 1036646287u32 }
+                Value { kind = KindHb; index = 42i32; bits = 1058915060u32 }
+                Value { kind = KindHb; index = 43i32; bits = 968830726u32 }
+                Value { kind = KindHb; index = 44i32; bits = 3198837628u32 }
+                Value { kind = KindHb; index = 45i32; bits = 1009341791u32 }
+                Value { kind = KindHb; index = 46i32; bits = 3147859749u32 }
+                Value { kind = KindHb; index = 47i32; bits = 3170497876u32 }
+                Value { kind = KindHb; index = 48i32; bits = 3175099067u32 }
+                Value { kind = KindHb; index = 49i32; bits = 3191228712u32 }
+                Value { kind = KindHb; index = 50i32; bits = 1020845091u32 }
+                Value { kind = KindHb; index = 51i32; bits = 3179549256u32 }
+                Value { kind = KindHb; index = 52i32; bits = 1039833479u32 }
+                Value { kind = KindHb; index = 53i32; bits = 3193301235u32 }
+                Value { kind = KindHb; index = 54i32; bits = 3193611296u32 }
+                Value { kind = KindHb; index = 55i32; bits = 1062016314u32 }
+                Value { kind = KindHb; index = 56i32; bits = 1068039226u32 }
+                Value { kind = KindHb; index = 57i32; bits = 1044118463u32 }
+                Value { kind = KindHb; index = 58i32; bits = 3187339892u32 }
+                Value { kind = KindHb; index = 59i32; bits = 3188042114u32 }
+                Value { kind = KindHb; index = 60i32; bits = 1037674809u32 }
+                Value { kind = KindHb; index = 61i32; bits = 1024777205u32 }
+                Value { kind = KindHb; index = 62i32; bits = 3186747429u32 }
+                Value { kind = KindHb; index = 63i32; bits = 1022339040u32 }
+                Value { kind = KindHb; index = 64i32; bits = 3205486435u32 }
+                Value { kind = KindHb; index = 65i32; bits = 1021296259u32 }
+                Value { kind = KindHb; index = 66i32; bits = 1060473645u32 }
+                Value { kind = KindHb; index = 67i32; bits = 3194429387u32 }
+                Value { kind = KindHb; index = 68i32; bits = 1011154827u32 }
+                Value { kind = KindHb; index = 69i32; bits = 1058377244u32 }
+                Value { kind = KindHb; index = 70i32; bits = 3179425618u32 }
+                Value { kind = KindHb; index = 71i32; bits = 1051058069u32 }
+                Value { kind = KindHb; index = 72i32; bits = 1025424219u32 }
+                Value { kind = KindHb; index = 73i32; bits = 3193138938u32 }
+                Value { kind = KindHb; index = 74i32; bits = 3175976775u32 }
+                Value { kind = KindHb; index = 75i32; bits = 3161872826u32 }
+                Value { kind = KindHb; index = 76i32; bits = 3205865791u32 }
+                Value { kind = KindHb; index = 77i32; bits = 3204803406u32 }
+                Value { kind = KindHb; index = 78i32; bits = 1040810142u32 }
+                Value { kind = KindHb; index = 79i32; bits = 3180044470u32 }
+                Value { kind = KindHb; index = 80i32; bits = 3175395742u32 }
+                Value { kind = KindHb; index = 81i32; bits = 1057725750u32 }
+                Value { kind = KindHb; index = 82i32; bits = 3181028050u32 }
+                Value { kind = KindHb; index = 83i32; bits = 3217409304u32 }
+                Value { kind = KindHb; index = 84i32; bits = 3194628755u32 }
+                Value { kind = KindHb; index = 85i32; bits = 3189405137u32 }
+                Value { kind = KindHb; index = 86i32; bits = 3180362535u32 }
+                Value { kind = KindHb; index = 87i32; bits = 1019488517u32 }
+                Value { kind = KindHb; index = 88i32; bits = 1044803897u32 }
+                Value { kind = KindHb; index = 89i32; bits = 3191028530u32 }
+                Value { kind = KindHb; index = 90i32; bits = 1036413864u32 }
+                Value { kind = KindHb; index = 91i32; bits = 3176078986u32 }
+                Value { kind = KindHb; index = 92i32; bits = 3216908687u32 }
+                Value { kind = KindHb; index = 93i32; bits = 1047574463u32 }
+                Value { kind = KindHb; index = 94i32; bits = 1033156724u32 }
+                Value { kind = KindHb; index = 95i32; bits = 3175335350u32 }
+                Value { kind = KindHb; index = 96i32; bits = 3208612911u32 }
+                Value { kind = KindHb; index = 97i32; bits = 1051451084u32 }
+                Value { kind = KindHb; index = 98i32; bits = 1002116359u32 }
+                Value { kind = KindHb; index = 99i32; bits = 3173866103u32 }
+                Value { kind = KindHb; index = 100i32; bits = 3194009815u32 }
+                Value { kind = KindHb; index = 101i32; bits = 3198634440u32 }
+                Value { kind = KindHb; index = 102i32; bits = 3188498487u32 }
+                Value { kind = KindHb; index = 103i32; bits = 1034424599u32 }
+                Value { kind = KindHb; index = 104i32; bits = 1026420181u32 }
+                Value { kind = KindHb; index = 105i32; bits = 1005928073u32 }
+                Value { kind = KindHb; index = 106i32; bits = 991545697u32 }
+                Value { kind = KindHb; index = 107i32; bits = 3191853444u32 }
+                Value { kind = KindHb; index = 108i32; bits = 3172232722u32 }
+                Value { kind = KindHb; index = 109i32; bits = 1005722557u32 }
+                Value { kind = KindHb; index = 110i32; bits = 3155738921u32 }
+                Value { kind = KindHb; index = 111i32; bits = 1040755801u32 }
+                Value { kind = KindHb; index = 112i32; bits = 3149363078u32 }
+                Value { kind = KindHb; index = 113i32; bits = 1041040304u32 }
+                Value { kind = KindHb; index = 114i32; bits = 1031190297u32 }
+                Value { kind = KindHb; index = 115i32; bits = 1011996130u32 }
+                Value { kind = KindHb; index = 116i32; bits = 3174834428u32 }
+                Value { kind = KindHb; index = 117i32; bits = 1032918385u32 }
+                Value { kind = KindHb; index = 118i32; bits = 1034762462u32 }
+                Value { kind = KindHb; index = 119i32; bits = 3189066837u32 }
+                Value { kind = KindHb; index = 120i32; bits = 3172414018u32 }
+                Value { kind = KindHb; index = 121i32; bits = 1055648020u32 }
+                Value { kind = KindHb; index = 122i32; bits = 1006709455u32 }
+                Value { kind = KindHb; index = 123i32; bits = 1031885952u32 }
+                Value { kind = KindHb; index = 124i32; bits = 1035191483u32 }
+                Value { kind = KindHb; index = 125i32; bits = 1026759881u32 }
+                Value { kind = KindHb; index = 126i32; bits = 3194716259u32 }
+                Value { kind = KindHb; index = 127i32; bits = 3188860791u32 }
+                Value { kind = KindHb; index = 128i32; bits = 3197870065u32 }
+                Value { kind = KindHb; index = 129i32; bits = 3177694495u32 }
+                Value { kind = KindHb; index = 130i32; bits = 1032217471u32 }
+                Value { kind = KindHb; index = 131i32; bits = 1053771602u32 }
+                Value { kind = KindHb; index = 132i32; bits = 1042126552u32 }
+                Value { kind = KindHb; index = 133i32; bits = 3173483423u32 }
+                Value { kind = KindHb; index = 134i32; bits = 3214024200u32 }
+                Value { kind = KindHb; index = 135i32; bits = 3183311752u32 }
+                Value { kind = KindHb; index = 136i32; bits = 3160293791u32 }
+                Value { kind = KindHb; index = 137i32; bits = 3196093058u32 }
+                Value { kind = KindHb; index = 138i32; bits = 1047667904u32 }
+                Value { kind = KindHb; index = 139i32; bits = 3182935338u32 }
+                Value { kind = KindHb; index = 140i32; bits = 3163980383u32 }
+                Value { kind = KindHb; index = 141i32; bits = 3177651990u32 }
+                Value { kind = KindHb; index = 142i32; bits = 1035985044u32 }
+                Value { kind = KindHb; index = 143i32; bits = 3182569409u32 }
+                Value { kind = KindHb; index = 144i32; bits = 3187892456u32 }
+                Value { kind = KindHb; index = 145i32; bits = 1056013571u32 }
+                Value { kind = KindHb; index = 146i32; bits = 3200682914u32 }
+                Value { kind = KindHb; index = 147i32; bits = 3169047327u32 }
+                Value { kind = KindHb; index = 148i32; bits = 1033385348u32 }
+                Value { kind = KindHb; index = 149i32; bits = 3176014385u32 }
+                Value { kind = KindHb; index = 150i32; bits = 3202598591u32 }
+                Value { kind = KindHb; index = 151i32; bits = 1051185229u32 }
+                Value { kind = KindHb; index = 152i32; bits = 3172210952u32 }
+                Value { kind = KindHb; index = 153i32; bits = 3187087701u32 }
+                Value { kind = KindHb; index = 154i32; bits = 1046647304u32 }
+                Value { kind = KindHb; index = 155i32; bits = 3210274021u32 }
+                Value { kind = KindHb; index = 156i32; bits = 1051006466u32 }
+                Value { kind = KindHb; index = 157i32; bits = 1007136179u32 }
+                Value { kind = KindHb; index = 158i32; bits = 1010573619u32 }
+                Value { kind = KindHb; index = 159i32; bits = 1043146346u32 }
+                Value { kind = KindHb; index = 160i32; bits = 1011561151u32 }
+                Value { kind = KindHb; index = 161i32; bits = 1024153603u32 }
+                Value { kind = KindHb; index = 162i32; bits = 1049182388u32 }
+                Value { kind = KindHb; index = 163i32; bits = 3108267550u32 }
+                Value { kind = KindHb; index = 164i32; bits = 3206887258u32 }
+                Value { kind = KindHb; index = 165i32; bits = 1047059129u32 }
+                Value { kind = KindHb; index = 166i32; bits = 3187895867u32 }
+                Value { kind = KindHb; index = 167i32; bits = 3165299763u32 }
+                Value { kind = KindHb; index = 168i32; bits = 3205411652u32 }
+                Value { kind = KindHb; index = 169i32; bits = 1033994605u32 }
+                Value { kind = KindHb; index = 170i32; bits = 1034451702u32 }
+                Value { kind = KindHb; index = 171i32; bits = 3240377302u32 }
+                Value { kind = KindX2; index = 0i32; bits = 3211243011u32 }
+                Value { kind = KindX2; index = 1i32; bits = 1061634667u32 }
+                Value { kind = KindX2; index = 2i32; bits = 3204674066u32 }
+                Value { kind = KindX2; index = 3i32; bits = 1059588388u32 }
+                Value { kind = KindX2; index = 4i32; bits = 1073835364u32 }
+                Value { kind = KindX2; index = 5i32; bits = 3218284607u32 }
+                Value { kind = KindX2; index = 6i32; bits = 3219697735u32 }
+                Value { kind = KindX2; index = 7i32; bits = 1041558289u32 }
+                Value { kind = KindX2; index = 8i32; bits = 3196090294u32 }
+                Value { kind = KindX2; index = 9i32; bits = 3206570708u32 }
+                Value { kind = KindX2; index = 10i32; bits = 1060978554u32 }
+                Value { kind = KindX2; index = 11i32; bits = 3225949546u32 }
+                Value { kind = KindX2; index = 12i32; bits = 1078996862u32 }
+                Value { kind = KindX2; index = 13i32; bits = 1049316052u32 }
+                Value { kind = KindX2; index = 14i32; bits = 3215386290u32 }
+                Value { kind = KindX2; index = 15i32; bits = 3223989509u32 }
+                Value { kind = KindX2; index = 16i32; bits = 1049576080u32 }
+                Value { kind = KindX2; index = 17i32; bits = 3205401028u32 }
+                Value { kind = KindX2; index = 18i32; bits = 1076145464u32 }
+                Value { kind = KindX2; index = 19i32; bits = 3216059384u32 }
+                Value { kind = KindX2; index = 20i32; bits = 3211452022u32 }
+                Value { kind = KindX2; index = 21i32; bits = 1053556178u32 }
+                Value { kind = KindX2; index = 22i32; bits = 1073943663u32 }
+                Value { kind = KindX2; index = 23i32; bits = 3213730900u32 }
+                Value { kind = KindX2; index = 24i32; bits = 1048768078u32 }
+                Value { kind = KindX2; index = 25i32; bits = 1035213965u32 }
+                Value { kind = KindX2; index = 26i32; bits = 3213820870u32 }
+                Value { kind = KindX2; index = 27i32; bits = 3194807876u32 }
+                Value { kind = KindX2; index = 28i32; bits = 1060435486u32 }
+                Value { kind = KindX2; index = 29i32; bits = 3220847349u32 }
+                Value { kind = KindX2; index = 30i32; bits = 1062801044u32 }
+                Value { kind = KindX2; index = 31i32; bits = 1057714321u32 }
+                Value { kind = KindX2; index = 32i32; bits = 3221242870u32 }
+                Value { kind = KindX2; index = 33i32; bits = 1066353978u32 }
+                Value { kind = KindX2; index = 34i32; bits = 3191512950u32 }
+                Value { kind = KindX2; index = 35i32; bits = 3219619476u32 }
+                Value { kind = KindX2; index = 36i32; bits = 1057518566u32 }
+                Value { kind = KindX2; index = 37i32; bits = 3221793274u32 }
+                Value { kind = KindX2; index = 38i32; bits = 1028768544u32 }
+                Value { kind = KindX2; index = 39i32; bits = 3206623009u32 }
+                Value { kind = KindX2; index = 40i32; bits = 3205624964u32 }
+                Value { kind = KindX2; index = 41i32; bits = 1038109472u32 }
+                Value { kind = KindX2; index = 42i32; bits = 3150148960u32 }
+                Value { kind = KindX2; index = 43i32; bits = 1071059446u32 }
+                Value { kind = KindX2; index = 44i32; bits = 3206216806u32 }
+                Value { kind = KindX2; index = 45i32; bits = 1045040376u32 }
+                Value { kind = KindX2; index = 46i32; bits = 3214721200u32 }
+                Value { kind = KindX2; index = 47i32; bits = 3220622626u32 }
+                Value { kind = KindX2; index = 48i32; bits = 3212171231u32 }
+                Value { kind = KindX2; index = 49i32; bits = 1072091096u32 }
+                Value { kind = KindX2; index = 50i32; bits = 1044247429u32 }
+                Value { kind = KindX2; index = 51i32; bits = 3231288792u32 }
+                Value { kind = KindX2; index = 52i32; bits = 1053115019u32 }
+                Value { kind = KindX2; index = 53i32; bits = 1066644279u32 }
+                Value { kind = KindX2; index = 54i32; bits = 3202001319u32 }
+                Value { kind = KindX2; index = 55i32; bits = 1071487704u32 }
+                Value { kind = KindX2; index = 56i32; bits = 1077907207u32 }
+                Value { kind = KindX2; index = 57i32; bits = 1064165348u32 }
+                Value { kind = KindX2; index = 58i32; bits = 3212393820u32 }
+                Value { kind = KindX2; index = 59i32; bits = 1026646016u32 }
+                Value { kind = KindX2; index = 60i32; bits = 1062244536u32 }
+                Value { kind = KindX2; index = 61i32; bits = 3182985478u32 }
+                Value { kind = KindX2; index = 62i32; bits = 3222156749u32 }
+                Value { kind = KindX2; index = 63i32; bits = 3191556322u32 }
+            ]
+    }

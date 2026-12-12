@@ -4,11 +4,9 @@
 
 :< sm'_operators
 
-:== words = $'unsigned int *'
+:< cuda_common
 
 :== ints = $'int *'
-
-:== launch_config = $'cudaLaunchConfig_t'
 
 :~ word (w : words) (i : u32) : u32 = $'!w[!i]' : u32
 
@@ -96,12 +94,6 @@
     := s = score_dot w t 0u32 0f32
     $'!s / sqrtf((float)!hs)' : f32
 
-:= softmax_pair (s0 : f32) (s1 : f32) : f32 * f32 =
-    := mx = ? s0 > s1 ?> s0 |: s1
-    := e0 = $'expf(!s0 - !mx)' : f32
-    := e1 = $'expf(!s1 - !mx)' : f32
-    e0, e1
-
 :~ att_of (w : words) (t : u32) : f32 =
     := e0, e1 = softmax_pair (score w 0u32) (score w 1u32)
     := total = (0f32 + e0) + e1
@@ -147,9 +139,6 @@
     := config = config_for count
     $'printf("cuda_attn launch %s", cudaGetErrorString(cudaLaunchKernelEx(&!config, kernel, #dvars)))' : ()
     report_sync ()
-
-:= open_weights () : () = $'FILE * f = fopen(getenv("MATVEC_BIN"), "rb"); if (f == NULL) exit(4); \
-    fseek(f, 0, SEEK_END)' : ()
 
 := read_weights (w : words) : () =
     open_weights ()

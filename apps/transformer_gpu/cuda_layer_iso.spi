@@ -4,9 +4,7 @@
 
 :< sm'_operators
 
-:== words = $'unsigned int *'
-
-:== floats = $'float *'
+:< cuda_common
 
 :~ word (w : words) (i : u32) : u32 = $'!w[!i]' : u32
 
@@ -128,12 +126,6 @@
     := s = score_dot w head t 0u32 0f32
     $'!s / sqrtf((float)!hs)' : f32
 
-:= softmax_pair (s0 : f32) (s1 : f32) : f32 * f32 =
-    := mx = ? s0 > s1 ?> s0 |: s1
-    := e0 = $'expf(!s0 - !mx)' : f32
-    := e1 = $'expf(!s1 - !mx)' : f32
-    e0, e1
-
 :~ att_of (w : words) (head : u32) (t : u32) : f32 =
     := e0, e1 = softmax_pair (score w head 0u32) (score w head 1u32)
     := total = (0f32 + e0) + e1
@@ -187,8 +179,8 @@
         ffn_dot w bf at inv i (j + 1u32) ($'fmaf(!a, !xb, !s)' : f32)
 
 := swiglu (h1 : f32) (h3 : f32) : f32 =
-    := gate = $'__fadd_rn(1.0f, expf(-!h1))' : f32
-    := silu = h1 * (1f32 / gate)
+    := sigmoid_denominator = $'__fadd_rn(1.0f, expf(-!h1))' : f32
+    := silu = h1 * (1f32 / sigmoid_denominator)
     silu * h3
 
 :~ hb_row (w : words) (buf : floats) (i : u32) : f32 =
@@ -230,8 +222,6 @@
         := r = stage_value w buf stage lane
         $'!buf[!lo + !lane] = !r' : ()
 
-:== launch_config = $'cudaLaunchConfig_t'
-
 := config_for (lo : u32) (hi : u32) : launch_config =
     := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
     $'!config.gridDim = (!hi - !lo + 63) / 64' : ()
@@ -243,8 +233,6 @@
     $'printf("cuda_layer stage %u sync %s", !stage, cudaGetErrorString(cudaDeviceSynchronize()))' : ()
     $'putchar(10)' : ()
 
-:== launch_error = $'cudaError_t'
-
 := reported (stage : u32) (err : launch_error) : () =
     $'printf("cuda_layer stage %u launch %s", !stage, cudaGetErrorString(!err))' : ()
     report_sync stage
@@ -254,9 +242,6 @@
     := config = config_for lo hi
     := err = $'cudaLaunchKernelEx(&!config, kernel, #dvars)' : launch_error
     reported stage err
-
-:= open_weights () : () = $'FILE * f = fopen(getenv("MATVEC_BIN"), "rb"); if (f == NULL) exit(4); \
-    fseek(f, 0, SEEK_END)' : ()
 
 := read_weights (w : words) : () =
     open_weights ()

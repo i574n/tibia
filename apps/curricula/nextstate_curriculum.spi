@@ -73,7 +73,7 @@
     | Heal => player_heals_below 100000 m s
     | Wait => s
 
-:= moment_at (e : episode) (tick : i32) : moment = { seed = e::seed; tick = tick; now = tick * tick_ms () }
+:= moment_at (e : episode) (tick : i32) : moment = { seed = e::seed; tick = tick; now = tick * hunting_pack::tick_ms () }
 
 := creature_turn (e : episode) (m : moment) (s : hunt) : hunt =
     s |> creature_moves e::foe m::now |> creature_strikes e::foe m

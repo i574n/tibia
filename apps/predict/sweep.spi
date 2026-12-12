@@ -23,10 +23,14 @@
 
 := ledger_row (arm : i32) (l : ledger) : () =
     := profit = units::value_of l::hunt_profit
-    console::write_line ("" ++#? arm ++# "\t" ++#? l::hunt_kills ++# "\t" ++#? l::hunt_deaths ++# "\t" ++#? profit)
+    console::write_line (
+        sweep_rows::line_of (
+            sweep_rows::HeldOut { arm = arm; kills = l::hunt_kills; deaths = l::hunt_deaths; profit = profit }
+        )
+    )
 
 := genes_row (g : search::genome) : () =
-    console::write_line ("" ++#? g::first ++# "\t" ++#? g::second ++# "\t" ++#? g::third)
+    console::write_line (sweep_rows::line_of (sweep_rows::Genes g))
 
 := held_out_rows (camp : camp) (genes : search::genome) : () =
     ledger_row 0 (ledger_on camp (validated_arm ()) (held_out_block ()))
@@ -40,7 +44,8 @@
 := main () =
     := camp = duo_ground ()
     := genes = evolved_rules camp
+    console::write_line (sweep_rows::header ())
     genes_row genes
     held_out_rows camp genes
-    console::write_line ("hunts\t" ++#? sweep_hunts (sweep_plan ()))
+    console::write_line (sweep_rows::line_of (sweep_rows::Hunts (sweep_hunts (sweep_plan ()))))
     0i32

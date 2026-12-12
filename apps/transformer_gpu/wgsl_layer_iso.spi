@@ -1,6 +1,8 @@
 :# wgsl_layer_iso static =
     :< testing
 
+:< wgsl_common
+
 := declare () : () =
     global "@group(0) @binding(3) var<storage, read> spiral_input: array<u32>;"
 
@@ -46,8 +48,6 @@
         | _ => \ () => failwith "wgsl_layer_iso.barrier / exists only on Wgsl"
 
 := float_word (i : u32) : f32 = convert::f32_of_bits (word i)
-
-:= fused (a : f32) (b : f32) (c : f32) : f32 = $'fma(!a, !b, !c)' : f32
 
 := dim () : u32 = word 0u32
 
@@ -151,12 +151,6 @@
     := width = conv (hs ()) : f32
     score_dot head t 0u32 0f32 / $'sqrt(!width)' : f32
 
-:= softmax_pair (s0 : f32) (s1 : f32) : f32 * f32 =
-    := mx = ? s0 > s1 ?> s0 |: s1
-    := e0 = $'exp(!s0 - !mx)' : f32
-    := e1 = $'exp(!s1 - !mx)' : f32
-    e0, e1
-
 :~ att_of (head : u32) (t : u32) : f32 =
     := e0, e1 = softmax_pair (score head 0u32) (score head 1u32)
     := total = (0f32 + e0) + e1
@@ -186,8 +180,8 @@
     := inv = inv_of (sum_squares_r (x1_at ()) 0u32 0f32)
     := h1 = ffn_dot (w1_base ()) inv i 0u32 0f32
     := h3 = ffn_dot (w3_base ()) inv i 0u32 0f32
-    := gate = 1f32 + $'exp(-!h1)' : f32
-    := silu = h1 * (1f32 / gate)
+    := sigmoid_denominator = 1f32 + $'exp(-!h1)' : f32
+    := silu = h1 * (1f32 / sigmoid_denominator)
     silu * h3
 
 :~ w2_dot (i : u32) (j : u32) (s : f32) : f32 =
@@ -216,8 +210,6 @@
 := stage (index : u32) (lo : u32) (size : u32) (local : u32) : () =
     fill index lo size local 0u32 ((size + 63u32) / 64u32)
     barrier ()
-
-:= bits (v : f32) : i32 = conv (convert::bits_of_f32 v)
 
 := all_stages (local : u32) : () =
     stage 0u32 0u32 (dim ()) local

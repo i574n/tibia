@@ -8,8 +8,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $repo 'live/paths.ps1')
-$kitPaths = @(Join-Path $env:LOCALAPPDATA 'kit\bin\kit.exe')
-$kit = (Get-Command kit -ErrorAction Ignore).Source ?? @($kitPaths | Where-Object { Test-Path -LiteralPath $_ })[0]
+$rigPaths = @(Join-Path $env:LOCALAPPDATA 'rig\bin\rig.exe')
+$rig = (Get-Command rig -ErrorAction Ignore).Source ?? @($rigPaths | Where-Object { Test-Path -LiteralPath $_ })[0]
 $scratch = (New-Item -ItemType Directory -Force (Join-Path $repo 'target/score')).FullName
 $checked = $false
 
@@ -17,7 +17,7 @@ function Get-Moments([object[]] $rows, [string] $group, [string] $column) {
     $table = Join-Path $scratch "$column.tsv"
     $rows | Export-Csv $table -Delimiter "`t" -NoTypeInformation -UseQuotes Never
     $grouping = if ($group -eq 'all') { @() } else { @('--group', $group) }
-    $stats = @(& $kit table query $table @grouping --count $column --mean $column --sd $column --quiet | ConvertFrom-Csv -Delimiter "`t" | Where-Object { $_."count_$column" -match '^\d+$' })
+    $stats = @(& $rig table query $table @grouping --count $column --mean $column --sd $column --quiet | ConvertFrom-Csv -Delimiter "`t" | Where-Object { $_."count_$column" -match '^\d+$' })
     foreach ($s in $stats) { [pscustomobject]@{ group = $s.$group; n = [int]$s."count_$column"; mean = [double]$s."mean_$column"; var = [math]::Pow([double]$s."sd_$column", 2) } }
 }
 function Get-RetreatLogs([string] $results) {
@@ -40,7 +40,7 @@ function Get-Tables([string] $label, [string[]] $builders, [int] $shield) {
 
 $logs = @(Get-RetreatLogs 'rows/arena_results_cyclops_pr12.spi') + @(Get-RetreatLogs 'rows/arena_results_cyclops_pr16.spi')
 $stepsTable = Join-Path $scratch 'live-steps.tsv'
-& $kit table logs @logs --count steps='step away from' --out $stepsTable | Out-Null
+& $rig table logs @logs --count steps='step away from' --out $stepsTable | Out-Null
 $live = Get-Moments @(Import-Csv $stepsTable -Delimiter "`t" | Select-Object steps) all steps
 
 $rows = foreach ($name in $Candidates.Keys) {

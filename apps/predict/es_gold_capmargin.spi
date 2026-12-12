@@ -8,7 +8,7 @@
 := margin_cap (margin_percent : i32) (cap : i32) : i32 = cap - es_gold_capped::ceil_div (cap * margin_percent) 100
 
 := margined (m : i32) (v : es_validated::validated_plan) (c : es_gold_capped::capped_run) : es_gold_capped::capped_run =
-    { c with j = es_gold_capped::capped_judge v::base (margin_cap m c::j::limit_ms) }
+    { c ?| j = es_gold_capped::capped_judge v::base (margin_cap m c::j::limit_ms) }
 
 := run_of (m : i32) (v : es_validated::validated_plan) (start : weights) : es_gold_capguard::capguard_run =
     { c = margined m v (es_gold_capped::run_of v start); g = es_gold_guard::run_of 0 v start }

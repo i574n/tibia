@@ -1,6 +1,8 @@
 :# wgsl_forward_mp2 static =
     :< testing
 
+:< wgsl_common
+
 := declare () : () =
     global "@group(0) @binding(3) var<storage, read> spiral_input: array<u32>;"
 
@@ -41,10 +43,6 @@
         | _ => \ () => failwith "wgsl_forward_mp2.barrier / exists only on Wgsl"
 
 := float_word (i : u32) : f32 = convert::f32_of_bits (word i)
-
-:= fused (a : f32) (b : f32) (c : f32) : f32 = $'fma(!a, !b, !c)' : f32
-
-:= steps () : u32 = 20u32
 
 := dim () : u32 = word 0u32
 
@@ -105,8 +103,6 @@
 := att_at () : u32 = region ()
 
 := am_at () : u32 = att_at () + word 3u32 * steps ()
-
-:= chunk_rows () : u32 = 180u32
 
 := chunk_count () : u32 = (vocab () + chunk_rows () - 1u32) / chunk_rows ()
 
@@ -217,8 +213,8 @@
 := gate_row (g : u32) (layer : u32) (i : u32) (d : u32) : () =
     := h1 = up_dot g (w1_base ()) layer i d
     := h3 = up_dot g (w3_base ()) layer i d
-    := gate = 1f32 + $'exp(-!h1)' : f32
-    sc_set (g + hb_at () + i) (h1 * (1f32 / gate) * h3)
+    := sigmoid_denominator = 1f32 + $'exp(-!h1)' : f32
+    sc_set (g + hb_at () + i) (h1 * (1f32 / sigmoid_denominator) * h3)
 
 := down_row (g : u32) (layer : u32) (i : u32) (d : u32) : () =
     sc_set (g + i) (sc (g + i) + dot g (w2_base () + layer * d * hidden ()) i (hidden ()) (hb_at ()) 0u32 0f32)
@@ -281,7 +277,6 @@
     := t = l % (pos + 1u32)
     sc_set (g + att_at () + head * steps () + t) (score g layer head t 0u32 0f32)
 
-
 := raw_word (i : u32) : u32 =
     run_target \|
         | Wgsl => \ () =>
@@ -290,8 +285,6 @@
         | _ => \ () => failwith "wgsl_forward_mp2.raw_word / the scratch binding exists only on Wgsl"
 
 := per_token () : u32 = layers () * 8u32 + 5u32
-
-:= base () : u32 = 16u32
 
 := token_at (g : u32) (pos : u32) : u32 = ? pos = 0u32 ?> 1u32 |: (conv (sc (g + toks_at () + pos - 1u32)) : u32)
 
@@ -336,8 +329,6 @@
     := step = p % per_token ()
     := last = layers () * 8u32
     ? step = 0u32 ?> embed_lane g pos l |: ? step <= last ?> layer_lane g pos step l |: tail_lane g pos step last l
-
-:= bits (v : f32) : i32 = conv (convert::bits_of_f32 v)
 
 := lane_result (g : u32) (l : u32) : i32 =
     ? l < saved_count ()

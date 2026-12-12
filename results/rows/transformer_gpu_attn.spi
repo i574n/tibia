@@ -1,42 +1,115 @@
 ///- --no-respell
-open table_rows
-inl table () =
-    Table (
-        "stories260K layer 0 RoPE + attention oracle (attn_twin.c, fused-fma rope), tokens 1,2 at pos 0,1: kind idx hexbits value\n"
-        ^^ "q\t0\tbf25c265\t-0.647497475\nq\t1\tbfd60a38\t-1.67218685\nq\t2\tc07ac5e3\t-3.91832805\n"
-        ^^ "q\t3\t3ffa2323\t1.95419729\nq\t4\tbffc9f21\t-1.97360623\nq\t5\t3fd25a47\t1.64338005\n"
-        ^^ "q\t6\t3f202600\t0.625579834\nq\t7\tc0f23714\t-7.5692234\nq\t8\t3f9dbab8\t1.2322607\n"
-        ^^ "q\t9\t3f9d5f27\t1.22946632\nq\t10\tbff24491\t-1.89271748\nq\t11\tbdf06fab\t-0.11740049\n"
-        ^^ "q\t12\tbfe9c5ac\t-1.82634497\nq\t13\tbfbe6aa1\t-1.48762906\nq\t14\tbfaf7a57\t-1.37092102\n"
-        ^^ "q\t15\tc0b1c092\t-5.55475712\nq\t16\t3ff0d242\t1.88141656\nq\t17\t3e9def18\t0.308464766\n"
-        ^^ "q\t18\tc0919844\t-4.54983711\nq\t19\t3fc12f66\t1.50925899\nq\t20\t40f071b7\t7.51388121\n"
-        ^^ "q\t21\tbce8701f\t-0.028373776\nq\t22\tc16e345c\t-14.8877831\nq\t23\tbfca3390\t-1.57969856\n"
-        ^^ "q\t24\tbf5b2a0b\t-0.856110275\nq\t25\tbfa0a3d7\t-1.255\nq\t26\tc00b1f43\t-2.17378306\n"
-        ^^ "q\t27\tbe8a6bf3\t-0.270354837\nq\t28\t40758cf3\t3.83672786\nq\t29\tbf99b6d0\t-1.20089149\n"
-        ^^ "q\t30\tc0face9e\t-7.83772182\nq\t31\tbfa09184\t-1.25444078\nq\t32\tbfde35c6\t-1.73601604\n"
-        ^^ "q\t33\tc00416a1\t-2.06388116\nq\t34\tc0738688\t-3.80508614\nq\t35\t40042a5c\t2.06508541\n"
-        ^^ "q\t36\tbe1d5489\t-0.153642789\nq\t37\t40928a96\t4.57941723\nq\t38\tc11b8ad5\t-9.72139454\n"
-        ^^ "q\t39\tbf559aa4\t-0.834390879\nq\t40\tbf52ef55\t-0.823964417\nq\t41\tbfa9c7d1\t-1.32641041\n"
-        ^^ "q\t42\tc03e64cd\t-2.97490239\nq\t43\t4089c126\t4.30482769\nq\t44\t4032d8b0\t2.79447556\n"
-        ^^ "q\t45\t40b8e2d0\t5.77768707\nq\t46\tc15c25bd\t-13.7592134\nq\t47\tc02790a7\t-2.61820388\n"
-        ^^ "q\t48\tbfd3cc4b\t-1.65467203\nq\t49\t4070e6e7\t3.76409316\nq\t50\tc03a1e70\t-2.90810776\n"
-        ^^ "q\t51\tc0947aef\t-4.64000654\nq\t52\t4029dbf0\t2.65404892\nq\t53\tc0a59d23\t-5.17543173\n"
-        ^^ "q\t54\t41499b3f\t12.6004019\nq\t55\t3faf1e77\t1.36811721\nq\t56\tbf8bb10c\t-1.09134054\n"
-        ^^ "q\t57\tbe123ac8\t-0.142802358\nq\t58\t3f047276\t0.517371535\nq\t59\tbf312b45\t-0.692066491\n"
-        ^^ "q\t60\t3fd034b6\t1.62660861\nq\t61\tbfd1933a\t-1.6373055\nq\t62\t40d1eee8\t6.56041336\n"
-        ^^ "q\t63\tbe5ad53c\t-0.21370405\nk\t0\t3d885972\t0.0665768534\nk\t1\t3f3d6c0c\t0.739929914\n"
-        ^^ "k\t2\tbf2ffbf5\t-0.687438309\nk\t3\t3e805f75\t0.250728279\nk\t4\tc014d3dd\t-2.32543111\n"
-        ^^ "k\t5\t3f27e6b1\t0.655863822\nk\t6\t3d94cce6\t0.0726564378\nk\t7\t3fb711c9\t1.43023026\n"
-        ^^ "k\t8\tbe925a1e\t-0.28584379\nk\t9\t3df51cdb\t0.119683944\nk\t10\tbffee98a\t-1.99150205\n"
-        ^^ "k\t11\t3f29e238\t0.663608074\nk\t12\t4077b397\t3.87033629\nk\t13\t3f31bd29\t0.694292605\n"
-        ^^ "k\t14\t3f37e19c\t0.718286276\nk\t15\t40daf3dd\t6.84226847\nk\t16\t3fbc6bf5\t1.47204459\n"
-        ^^ "k\t17\tbe51352a\t-0.204304367\nk\t18\tbfc4fe19\t-1.53900445\nk\t19\t4026111b\t2.59479403\n"
-        ^^ "k\t20\t4050de6d\t3.26357579\nk\t21\t3d2b748e\t0.0418592021\nk\t22\t3ec9e0e7\t0.394293994\n"
-        ^^ "k\t23\t4111ebf7\t9.1201086\nk\t24\tc02d8817\t-2.71143126\nk\t25\t3f43709d\t0.763437092\n"
-        ^^ "k\t26\tc06b1fbe\t-3.67381239\nk\t27\tbf603ea7\t-0.875955999\nk\t28\tc0886fe6\t-4.26365948\n"
-        ^^ "k\t29\tbffc6496\t-1.97181964\nk\t30\t3ea93b37\t0.330529898\nk\t31\tc14db47b\t-12.8565626\n"
-        ^^ "att\t0\t3ed088e4\t0.407294393\natt\t1\t3f17bb8e\t0.592705607\nout\t0\tbe7cbc5c\t-0.246812284\n"
-        ^^ "out\t1\t3f28bd68\t0.65914011\nout\t2\t3e1069ac\t0.141028106\nout\t3\tbcbda84e\t-0.023151543\n"
-        ^^ "out\t4\t3daf4536\t0.0855812281\nout\t5\t3c980b8d\t0.0185601953\nout\t6\tbe33e406\t-0.175674528\n"
-        ^^ "out\t7\tbd86ffd5\t-0.0659176484\n"
-    )
+open oracle_rows
+inl table () : oracle_table =
+    {
+        about = "stories260K layer 0 RoPE + attention oracle (attn_twin.c, fused-fma rope), tokens 1,2 at pos 0,1: kind idx hexbits value"
+        rows =
+            ;[
+                Value { kind = KindQ; index = 0i32; bits = 3206922853u32 }
+                Value { kind = KindQ; index = 1i32; bits = 3218475576u32 }
+                Value { kind = KindQ; index = 2i32; bits = 3229271523u32 }
+                Value { kind = KindQ; index = 3i32; bits = 1073357603u32 }
+                Value { kind = KindQ; index = 4i32; bits = 3221004065u32 }
+                Value { kind = KindQ; index = 5i32; bits = 1070750279u32 }
+                Value { kind = KindQ; index = 6i32; bits = 1059071488u32 }
+                Value { kind = KindQ; index = 7i32; bits = 3237099284u32 }
+                Value { kind = KindQ; index = 8i32; bits = 1067301560u32 }
+                Value { kind = KindQ; index = 9i32; bits = 1067278119u32 }
+                Value { kind = KindQ; index = 10i32; bits = 3220325521u32 }
+                Value { kind = KindQ; index = 11i32; bits = 3186651051u32 }
+                Value { kind = KindQ; index = 12i32; bits = 3219768748u32 }
+                Value { kind = KindQ; index = 13i32; bits = 3216927393u32 }
+                Value { kind = KindQ; index = 14i32; bits = 3215948375u32 }
+                Value { kind = KindQ; index = 15i32; bits = 3232874642u32 }
+                Value { kind = KindQ; index = 16i32; bits = 1072747074u32 }
+                Value { kind = KindQ; index = 17i32; bits = 1050537752u32 }
+                Value { kind = KindQ; index = 18i32; bits = 3230767172u32 }
+                Value { kind = KindQ; index = 19i32; bits = 1069625190u32 }
+                Value { kind = KindQ; index = 20i32; bits = 1089499575u32 }
+                Value { kind = KindQ; index = 21i32; bits = 3169349663u32 }
+                Value { kind = KindQ; index = 22i32; bits = 3245225052u32 }
+                Value { kind = KindQ; index = 23i32; bits = 3217699728u32 }
+                Value { kind = KindQ; index = 24i32; bits = 3210422795u32 }
+                Value { kind = KindQ; index = 25i32; bits = 3214975959u32 }
+                Value { kind = KindQ; index = 26i32; bits = 3221954371u32 }
+                Value { kind = KindQ; index = 27i32; bits = 3196742643u32 }
+                Value { kind = KindQ; index = 28i32; bits = 1081445619u32 }
+                Value { kind = KindQ; index = 29i32; bits = 3214522064u32 }
+                Value { kind = KindQ; index = 30i32; bits = 3237662366u32 }
+                Value { kind = KindQ; index = 31i32; bits = 3214971268u32 }
+                Value { kind = KindQ; index = 32i32; bits = 3219011014u32 }
+                Value { kind = KindQ; index = 33i32; bits = 3221493409u32 }
+                Value { kind = KindQ; index = 34i32; bits = 3228796552u32 }
+                Value { kind = KindQ; index = 35i32; bits = 1074014812u32 }
+                Value { kind = KindQ; index = 36i32; bits = 3189593225u32 }
+                Value { kind = KindQ; index = 37i32; bits = 1083345558u32 }
+                Value { kind = KindQ; index = 38i32; bits = 3239807701u32 }
+                Value { kind = KindQ; index = 39i32; bits = 3210058404u32 }
+                Value { kind = KindQ; index = 40i32; bits = 3209883477u32 }
+                Value { kind = KindQ; index = 41i32; bits = 3215574993u32 }
+                Value { kind = KindQ; index = 42i32; bits = 3225314509u32 }
+                Value { kind = KindQ; index = 43i32; bits = 1082769702u32 }
+                Value { kind = KindQ; index = 44i32; bits = 1077074096u32 }
+                Value { kind = KindQ; index = 45i32; bits = 1085858512u32 }
+                Value { kind = KindQ; index = 46i32; bits = 3244041661u32 }
+                Value { kind = KindQ; index = 47i32; bits = 3223818407u32 }
+                Value { kind = KindQ; index = 48i32; bits = 3218328651u32 }
+                Value { kind = KindQ; index = 49i32; bits = 1081140967u32 }
+                Value { kind = KindQ; index = 50i32; bits = 3225034352u32 }
+                Value { kind = KindQ; index = 51i32; bits = 3230956271u32 }
+                Value { kind = KindQ; index = 52i32; bits = 1076485104u32 }
+                Value { kind = KindQ; index = 53i32; bits = 3232079139u32 }
+                Value { kind = KindQ; index = 54i32; bits = 1095342911u32 }
+                Value { kind = KindQ; index = 55i32; bits = 1068441207u32 }
+                Value { kind = KindQ; index = 56i32; bits = 3213603084u32 }
+                Value { kind = KindQ; index = 57i32; bits = 3188865736u32 }
+                Value { kind = KindQ; index = 58i32; bits = 1057256054u32 }
+                Value { kind = KindQ; index = 59i32; bits = 3207670597u32 }
+                Value { kind = KindQ; index = 60i32; bits = 1070609590u32 }
+                Value { kind = KindQ; index = 61i32; bits = 3218182970u32 }
+                Value { kind = KindQ; index = 62i32; bits = 1087500008u32 }
+                Value { kind = KindQ; index = 63i32; bits = 3193623868u32 }
+                Value { kind = KindK; index = 0i32; bits = 1032345970u32 }
+                Value { kind = KindK; index = 1i32; bits = 1060989964u32 }
+                Value { kind = KindK; index = 2i32; bits = 3207592949u32 }
+                Value { kind = KindK; index = 3i32; bits = 1048600437u32 }
+                Value { kind = KindK; index = 4i32; bits = 3222590429u32 }
+                Value { kind = KindK; index = 5i32; bits = 1059579569u32 }
+                Value { kind = KindK; index = 6i32; bits = 1033161958u32 }
+                Value { kind = KindK; index = 7i32; bits = 1068962249u32 }
+                Value { kind = KindK; index = 8i32; bits = 3197262366u32 }
+                Value { kind = KindK; index = 9i32; bits = 1039473883u32 }
+                Value { kind = KindK; index = 10i32; bits = 3221154186u32 }
+                Value { kind = KindK; index = 11i32; bits = 1059709496u32 }
+                Value { kind = KindK; index = 12i32; bits = 1081586583u32 }
+                Value { kind = KindK; index = 13i32; bits = 1060224297u32 }
+                Value { kind = KindK; index = 14i32; bits = 1060626844u32 }
+                Value { kind = KindK; index = 15i32; bits = 1088091101u32 }
+                Value { kind = KindK; index = 16i32; bits = 1069313013u32 }
+                Value { kind = KindK; index = 17i32; bits = 3192993066u32 }
+                Value { kind = KindK; index = 18i32; bits = 3217358361u32 }
+                Value { kind = KindK; index = 19i32; bits = 1076236571u32 }
+                Value { kind = KindK; index = 20i32; bits = 1079041645u32 }
+                Value { kind = KindK; index = 21i32; bits = 1026258062u32 }
+                Value { kind = KindK; index = 22i32; bits = 1053417703u32 }
+                Value { kind = KindK; index = 23i32; bits = 1091693559u32 }
+                Value { kind = KindK; index = 24i32; bits = 3224209431u32 }
+                Value { kind = KindK; index = 25i32; bits = 1061384349u32 }
+                Value { kind = KindK; index = 26i32; bits = 3228245950u32 }
+                Value { kind = KindK; index = 27i32; bits = 3210755751u32 }
+                Value { kind = KindK; index = 28i32; bits = 3230167014u32 }
+                Value { kind = KindK; index = 29i32; bits = 3220989078u32 }
+                Value { kind = KindK; index = 30i32; bits = 1051278135u32 }
+                Value { kind = KindK; index = 31i32; bits = 3243095163u32 }
+                Value { kind = KindAtt; index = 0i32; bits = 1053853924u32 }
+                Value { kind = KindAtt; index = 1i32; bits = 1058519950u32 }
+                Value { kind = KindOut; index = 0i32; bits = 3195845724u32 }
+                Value { kind = KindOut; index = 1i32; bits = 1059634536u32 }
+                Value { kind = KindOut; index = 2i32; bits = 1041263020u32 }
+                Value { kind = KindOut; index = 3i32; bits = 3166545998u32 }
+                Value { kind = KindOut; index = 4i32; bits = 1034896694u32 }
+                Value { kind = KindOut; index = 5i32; bits = 1016597389u32 }
+                Value { kind = KindOut; index = 6i32; bits = 3191071750u32 }
+                Value { kind = KindOut; index = 7i32; bits = 3179741141u32 }
+            ]
+    }

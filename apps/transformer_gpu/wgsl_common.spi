@@ -1,0 +1,38 @@
+:# wgsl_common static =
+    :< testing
+
+:= fused (a : f32) (b : f32) (c : f32) : f32 = $'fma(!a, !b, !c)' : f32
+
+:= softmax_pair (s0 : f32) (s1 : f32) : f32 * f32 =
+    := mx = ? s0 > s1 ?> s0 |: s1
+    := e0 = $'exp(!s0 - !mx)' : f32
+    := e1 = $'exp(!s1 - !mx)' : f32
+    e0, e1
+
+:= bits (v : f32) : i32 = conv (convert::bits_of_f32 v)
+
+:= steps () : u32 = 20u32
+
+:= declare_dims () : () =
+    global "override SHAPE_DIM: u32;"
+    global "override SHAPE_HIDDEN: u32;"
+    global "override SHAPE_LAYERS: u32;"
+    global "override SHAPE_HEADS: u32;"
+
+:= declare_shape () : () =
+    declare_dims ()
+    global "override SHAPE_KV_HEADS: u32;"
+    global "override SHAPE_VOCAB: u32;"
+    global "override SHAPE_SEQ: u32;"
+
+:= declare_red () : () =
+    global "var<workgroup> fwd_red: array<f32, 64>;"
+
+:= declare_pass () : () =
+    global "var<workgroup> fwd_pass: u32;"
+
+:= chunk_rows () : u32 = 180u32
+
+:= gate_of (h1 : f32) : f32 = 1f32 + $'exp(-!h1)' : f32
+
+:= base () : u32 = 16u32

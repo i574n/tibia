@@ -31,21 +31,35 @@
 := series_rows (pod : string) (xs : list series) : list row =
     xs |> listm::map (\ (s : series) => series_from pod s (length s::ms - 1i32) []) |> listm::concat
 
-:= with_ms (r : row) (ms : string) : option row =
-    ?= convert::parse_f64 ms ?|
-    | Some v => Some { r ?| ms = v }
-    | None => None
+:= bench_row (pod : string) (r : bench_rows::cpu_bench_row) : row =
+    {
+        pod = pod
+        model = r::model
+        threads = "" ++#? r::threads
+        turn = "" ++#? r::round
+        arm = r::arm
+        ms = r::wall_ms
+    }
 
-:= row_of (pod : string) (line : string) : option row =
-    ?= sm'::split_list "\t" line ?|
-    | model :: threads :: turn :: arm :: ms :: _ =>
-        with_ms { pod = pod; model = model; threads = threads; turn = turn; arm = arm; ms = 0f64 } ms
-    | _ => None
+:= roofline_roof (r : bench_rows::roofline_row) : roof =
+    {
+        model = r::model
+        threads = "" ++#? r::threads
+        bytes = r::bytes
+        bandwidth_gbps = r::bandwidth_gbps
+        fraction = r::fraction
+        tokens = r::tokens
+    }
 
-:= rows_of (pod : string) (text : string) : list row =
-    sm'::split_list "\n" text
-    |> listm::fold (\ (acc : list row) (line : string) => ?= row_of pod line ?| | Some r => r :: acc | None => acc) []
-    |> listm::rev
+:= judged_kinds () : string = "acceptance judges cpu_bench_row v1 and roofline_row v1 files"
+
+:= read_bench (path : string) (text : string) : result (list row * list roof) string =
+    ?= bench_rows::bench_of text ?|
+    | Error e => Error (path ++# ": " ++# e)
+    | Ok b =>
+        ?= bench_rows::cpu_evidence b ?|
+        | Some (rs, fs) => Ok (listm::map (bench_row path) rs, listm::map roofline_roof fs)
+        | None => Error (path ++# ": " ++# bench_rows::header b ++# " refused; " ++# judged_kinds ())
 
 := same_turn (a : row) (b : row) : bool =
     a::pod = b::pod && a::model = b::model && a::threads = b::threads && a::turn = b::turn
@@ -182,27 +196,6 @@
     := v = judged margin t
     v, rank_line reference t v
 
-:= parsed_four (a : string) (b : string) (c : string) (d : string) : option (f64 * f64 * f64 * f64) =
-    ?= convert::parse_f64 a, convert::parse_f64 b, convert::parse_f64 c, convert::parse_f64 d ?|
-    | Some w, Some x, Some y, Some z => Some (w, x, y, z)
-    | _ => None
-
-:= roof_from (model : string) (threads : string) (nums : option (f64 * f64 * f64 * f64)) : option roof =
-    ?= nums ?|
-    | Some (b, w, f, n) =>
-        Some { model = model; threads = threads; bytes = b; bandwidth_gbps = w; fraction = f; tokens = n }
-    | None => None
-
-:= roof_of (line : string) : option roof =
-    ?= sm'::split_list "\t" line ?|
-    | tag :: model :: threads :: bytes :: bw :: fraction :: tokens :: _ =>
-        ? tag = "roofline" ?> roof_from model threads (parsed_four bytes bw fraction tokens) |: None
-    | _ => None
-
-:= roofs_of (text : string) : list roof =
-    sm'::split_list "\n" text
-    |> listm::fold (\ (acc : list roof) (line : string) => ?= roof_of line ?| | Some r => r :: acc | None => acc) []
-
 := roof_add (c : cell) (acc : option roof) (r : roof) : option roof =
     ? r::model = c::model && r::threads = c::threads ?> Some r |: acc
 
@@ -280,14 +273,18 @@
 := report (ours : string) (references : list string) (rows : list row) (roofs : list roof) : verdict * list string =
     report_with ours { references = references; rows = rows; roofs = roofs }
 
-:= rows_of_files (paths : list string) : list row =
-    paths |> listm::fold (\ acc path => listm::append acc (rows_of path (file_system::read_text_lf path))) []
+:= evidence_add (acc : result (list row * list roof) string) (path : string) : result (list row * list roof) string =
+    ?= acc ?|
+    | Error e => Error e
+    | Ok (rows, roofs) =>
+        ?= read_bench path (file_system::read_text_lf path) ?|
+        | Ok (more_rows, more_roofs) => Ok (listm::append rows more_rows, listm::append roofs more_roofs)
+        | Error e => Error e
 
-:= roofs_of_files (paths : list string) : list roof =
-    paths |> listm::fold (\ acc path => listm::append acc (roofs_of (file_system::read_text_lf path))) []
-
-:= evidence_of (references : string) (paths : list string) : evidence =
-    { references = sm'::split_list "," references; rows = rows_of_files paths; roofs = roofs_of_files paths }
+:= evidence_of (references : string) (paths : list string) : result evidence string =
+    ?= listm::fold evidence_add (Ok ([], [])) paths ?|
+    | Ok (rows, roofs) => Ok { references = sm'::split_list "," references; rows = rows; roofs = roofs }
+    | Error e => Error e
 
 := program_path (arg : string) : bool = sm'::contains "/" arg || sm'::contains "\\" arg || sm'::contains ".exe" arg
 
@@ -302,23 +299,31 @@
     := v, lines = report ours references rows roofs
     sm'::concat_list "\n" lines ++# "\n" ++# overall_line v
 
-:= run (ours : string) (references : string) (paths : list string) : i32 =
-    := overall, lines = report_with ours (evidence_of references paths)
+:= judged (ours : string) (e : evidence) : i32 =
+    := overall, lines = report_with ours e
     lines |> listm::iter console::write_line
     console::write_line (overall_line overall)
     0i32
+
+:= run (ours : string) (references : string) (paths : list string) : i32 =
+    ?= evidence_of references paths ?|
+    | Ok e => judged ours e
+    | Error e =>
+        console::write_line ("ACCEPTANCE REFUSED " ++# e)
+        2i32
 
 := main () =
     ?= after_program (env::command_line_arguments ()) ?|
     | ours :: references :: paths => run ours references paths
     | _ =>
-        console::write_line "usage: acceptance <ours> <ref,ref,...> <rows.tsv per pod or roofline.tsv>..."
+        console::write_line
+            "usage: acceptance <ours> <ref,ref,...> <cpu_bench_row v1 file per pod or roofline_row v1 file>..."
         2i32
 
 := jitter (turn : i32) (shift : i32) : f64 = conv ((turn + shift) % 3i32)
 
 := tsv_line (turn : i32) (arm : string) (ms : f64) : string =
-    "s15\t1\t" ++#? turn ++# "\t" ++# arm ++# "\t" ++#? ms ++# "\n"
+    "s15\t1\t" ++#? turn ++# "\t" ++# arm ++# "\t" ++#? ms ++# "\t0.5\t0.5\n"
 
 := turn_lines (turn : i32) (ref_ms : f64) : string =
     := ours = tsv_line turn "OURS" (100f64 + jitter turn 0i32)
@@ -333,18 +338,25 @@
         ref_ms
         (acc ++# turn_lines turn ref_ms)
 
-:= tsv_text (ref_ms : f64) : string =
-    "model\tthreads\tround\tarm\twall_ms\tmaxrss_kb\n" ++# synthetic_from 0i32 ref_ms ""
+:= tsv_text (ref_ms : f64) : string = "cpu_bench_row v1\n" ++# synthetic_from 0i32 ref_ms ""
+
+:= read_or_empty (path : string) (text : string) : list row * list roof =
+    ?= read_bench path text ?|
+    | Ok x => x
+    | Error _ => [], []
+
+:= pod_rows (pod : string) (text : string) : list row = ?= read_or_empty pod text ?| | rows, _ => rows
 
 := three_pods (ref_ms : f64) : list row =
     := text = tsv_text ref_ms
-    listm::append (rows_of "a" text) (listm::append (rows_of "b" text) (rows_of "c" text))
+    listm::append (pod_rows "a" text) (listm::append (pod_rows "b" text) (pod_rows "c" text))
 
 := roofline_text (bandwidth_gbps : string) : string =
-    "roofline\ts15\t1\t1000000\t" ++# bandwidth_gbps ++# "\t0.5\t256\n"
+    "roofline_row v1\ns15\t1\t1000000\t" ++# bandwidth_gbps ++# "\t0.5\t256\n"
 
 := named_verdict (references : list string) (rows : list row) (roof_text : string) : string =
-    ?= report "OURS" references rows (roofs_of roof_text) ?| | v, _ => verdict_name v
+    ?= read_or_empty "roofline" roof_text ?|
+    | _, roofs => ?= report "OURS" references rows roofs ?| | v, _ => verdict_name v
 
 := verdict_for (ref_ms : f64) (roof_text : string) : string = named_verdict [ "REF" ] (three_pods ref_ms) roof_text
 
@@ -370,7 +382,7 @@
 
 ///> rust
 :# one_pod_is_void_whatever_the_lead =
-    named_verdict [ "REF" ] (rows_of "a" (tsv_text 150f64)) (roofline_text "2") |> _assert_eq "VOID"
+    named_verdict [ "REF" ] (pod_rows "a" (tsv_text 150f64)) (roofline_text "2") |> _assert_eq "VOID"
 
 ///> rust
 :# a_lead_below_the_bandwidth_target_is_not_won =
@@ -378,7 +390,24 @@
 
 ///> rust
 :# a_cell_without_a_roofline_row_is_void =
-    verdict_for 120f64 "" |> _assert_eq "VOID"
+    verdict_for 120f64 "roofline_row v1\n" |> _assert_eq "VOID"
+
+///> rust
+:# a_gpu_round_file_is_refused_not_read_as_cpu_rows =
+    read_bench "p/rows.tsv" "gpu_round_row v1\ns15\t1\tOURS\t3.5\tNA\n"
+    |> _assert_eq (
+        Error "p/rows.tsv: gpu_round_row v1 refused; acceptance judges cpu_bench_row v1 and roofline_row v1 files"
+    )
+
+///> rust
+:# an_untyped_rows_file_is_refused =
+    read_bench "p/rows.tsv" "model\tthreads\tround\tarm\twall_ms\ns15\t1\t0\tOURS\t90\n"
+    |> _assert_eq (Error "p/rows.tsv: not a bench_rows v1 file: model\tthreads\tround\tarm\twall_ms")
+
+///> rust
+:# a_pod_file_reads_its_rounds_as_turns_of_that_pod =
+    pod_rows "a" "cpu_bench_row v1\ns15\t4\t3\tOURS\t90\t0.5\t0.5\n"
+    |> _assert_eq [ { pod = "a"; model = "s15"; threads = "4"; turn = "3"; arm = "OURS"; ms = 90f64 } ]
 
 ///> rust
 :# the_program_path_is_dropped_from_the_arguments =

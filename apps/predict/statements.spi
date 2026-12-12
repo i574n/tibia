@@ -1,0 +1,48 @@
+///- --package .
+:# statements static =
+    :< testing
+
+:| bar =
+    | RowsSha : string
+    | WithinPercent : f64
+    | AtLeast : f64
+
+:| verdict =
+    | Green
+    | CodeRed
+    | Void : string
+
+:== claim = { id : string; metric : string; arms : string; bar : bar }
+
+:== reading = { value : f64; text : string; ran : bool }
+
+:= predict_par_rows () : claim =
+    := metric = "sha256 prefix of the held-out sweep rows"
+    := arms = "predict_par at 1, 2 and 4 workers against serial predict"
+    { id = "PREDICT-RAYON-INPROC"; metric = metric; arms = arms; bar = RowsSha "3bb0b956" }
+
+:= claims () : list claim = [ predict_par_rows () ]
+
+:= judge (c : claim) (r : reading) : verdict =
+    ? r::ran = !-
+    ?> Void "the arm did not run"
+    |:
+        ?= c::bar ?|
+        | RowsSha want => ? r::text = want ?> Green |: CodeRed
+        | WithinPercent p => ? r::value <= p && r::value >= 0.0f64 - p ?> Green |: CodeRed
+        | AtLeast floor => ? r::value >= floor ?> Green |: CodeRed
+
+///> rust
+:# the_predict_par_claim_is_green_on_the_recorded_rows =
+    := c = predict_par_rows ()
+    judge c { value = 0.0f64; text = "3bb0b956"; ran = !+ } |> _assert_eq Green
+
+///> rust
+:# a_different_rows_sha_is_code_red =
+    := c = predict_par_rows ()
+    judge c { value = 0.0f64; text = "deadbeef"; ran = !+ } |> _assert_eq CodeRed
+
+///> rust
+:# an_arm_that_did_not_run_is_void_never_green =
+    := c = predict_par_rows ()
+    judge c { value = 0.0f64; text = "3bb0b956"; ran = !- } |> _assert_eq (Void "the arm did not run")

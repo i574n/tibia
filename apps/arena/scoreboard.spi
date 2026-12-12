@@ -16,14 +16,14 @@
         kills : i32
         retreats : i32
         cornered : i32
-        gated : i32
+        throttled : i32
         lowest : i32
     }
 
 :== pace = { start_experience : i32; started_at : mut i32; full_experience : i32 }
 
 := empty () : counts =
-    { ticks = 0; heals = 0; strikes = 0; holds = 0; kills = 0; retreats = 0; cornered = 0; gated = 0; lowest = 999 }
+    { ticks = 0; heals = 0; strikes = 0; holds = 0; kills = 0; retreats = 0; cornered = 0; throttled = 0; lowest = 999 }
 
 := counted (health : i32) (t : counts) : counts =
     { t ?| ticks = t::ticks + 1; lowest = ? health < t::lowest ?> health |: t::lowest }
@@ -37,8 +37,8 @@
     "ticks " ++#? ticks ++# " heals " ++#? heals ++# " strikes " ++#? strikes ++# " holds " ++#? holds
 
 := escape_counts (t : counts) : string =
-    := retreats, cornered, gated, kills = t::retreats, t::cornered, t::gated, t::kills
-    " retreats " ++#? retreats ++# " cornered " ++#? cornered ++# " gated " ++#? gated ++# " kills " ++#? kills
+    := retreats, cornered, throttled, kills = t::retreats, t::cornered, t::throttled, t::kills
+    " retreats " ++#? retreats ++# " cornered " ++#? cornered ++# " throttled " ++#? throttled ++# " kills " ++#? kills
 
 := vitals (health : i32) (lowest : i32) (plus : i32) : string =
     " health " ++#? health ++# " lowest " ++#? lowest ++# " experience +" ++#? plus
@@ -91,7 +91,7 @@
 :# counters_keep_their_order =
     := t = { (empty ()) ?| ticks = 100; heals = 4; strikes = 9; kills = 3 }
     (action_counts t, escape_counts t)
-    |> _assert_eq ("ticks 100 heals 4 strikes 9 holds 0", " retreats 0 cornered 0 gated 0 kills 3")
+    |> _assert_eq ("ticks 100 heals 4 strikes 9 holds 0", " retreats 0 cornered 0 throttled 0 kills 3")
 
 ///> lua
 ///> c

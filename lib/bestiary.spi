@@ -1,0 +1,395 @@
+///- --package .
+:# bestiary static =
+    :< testing
+
+:! percent = ()
+:! per_100000 = ()
+:! speed_points = ()
+:! experience_points = ()
+
+:! offense = ()
+:! defense = ()
+
+:| element =
+    | Physical
+    | Fire
+    | Energy
+    | Earth
+    | Ice
+    | Holy
+    | Death
+    | Drown
+    | LifeDrain
+    | ManaDrain
+
+:= element_code (e : element) : i32 =
+    ?= e ?|
+    | Physical => 0
+    | Fire => 1
+    | Energy => 2
+    | Earth => 3
+    | Ice => 4
+    | Holy => 5
+    | Death => 6
+    | Drown => 7
+    | LifeDrain => 8
+    | ManaDrain => 9
+
+:== hp_amount = units::amount quantity::hitpoints
+
+:== ms_amount = units::amount quantity::milliseconds
+
+:== percent_amount = units::amount percent
+
+:== tile_amount = units::amount quantity::tiles
+
+:== hit_range = { least : hp_amount; most : hp_amount }
+
+:== burst_shape = { range : tile_amount; radius : tile_amount }
+
+:== wave_shape = { length : tile_amount; spread : i32 }
+
+:| reach =
+    | Melee :: reach
+    | Missile :: tile_amount -> reach
+    | Burst :: burst_shape -> reach
+    | Ring :: tile_amount -> reach
+    | Beam :: tile_amount -> reach
+    | Wave :: wave_shape -> reach
+
+:= is_melee (r : reach) : bool =
+    ?= r ?|
+    | Melee => !+
+    | _ => !-
+
+:= missile (range : tile_amount) : reach = Missile range
+
+:= burst (range : tile_amount) (radius : tile_amount) : reach = Burst { range = range; radius = radius }
+
+:= ring (radius : tile_amount) : reach = Ring radius
+
+:= beam (length : tile_amount) : reach = Beam length
+
+:= wave (length : tile_amount) (spread : i32) : reach = Wave { length = length; spread = spread }
+
+:== strike_spec = { element : element; hits : hit_range; reach : reach }
+
+:== field_spec = { element : element; reach : reach }
+
+:== speed_spec = { change : i32; lasts : ms_amount }
+
+:== slow_spec = { speed : speed_spec; reach : reach }
+
+:| buff =
+    | Hasted :: speed_spec -> buff
+    | Unseen :: ms_amount -> buff
+
+:| move role =
+    | Strike :: strike_spec -> move offense
+    | Field :: field_spec -> move offense
+    | Slow :: slow_spec -> move offense
+    | Heal :: hit_range -> move defense
+    | Buff :: buff -> move defense
+    | Unsupported :: \* r. string -> move r
+
+:= strike (e : element) (h : hit_range) (r : reach) : move offense = Strike { element = e; hits = h; reach = r }
+
+:= field (e : element) (r : reach) : move offense = Field { element = e; reach = r }
+
+:= slow (change : i32) (lasts : ms_amount) (r : reach) : move offense =
+    Slow { speed = { change = change; lasts = lasts }; reach = r }
+
+:= heal (h : hit_range) : move defense = Heal h
+
+:= haste (change : i32) (lasts : ms_amount) : move defense = Buff (Hasted { change = change; lasts = lasts })
+
+:= invisible (lasts : ms_amount) : move defense = Buff (Unseen lasts)
+
+:= unsupported_move \* r. (name : string) : move r = Unsupported name
+
+:== timed role = { every : ms_amount; chance : percent_amount; act : move role }
+
+:== resistance = { against : element; amount : percent_amount }
+
+:== summon = { name : string; chance : percent_amount; every : ms_amount; most : i32 }
+
+:| item_value =
+    | Coin : coins::coin
+    | ShopSell : i32
+    | NoBuyer
+
+:== drop = { item : i32; chance : units::amount per_100000; most : i32; value : item_value }
+
+:= gold_each (v : item_value) : i32 =
+    ?= v ?|
+    | Coin kind => coins::worth kind
+    | ShopSell price => price
+    | NoBuyer => 0
+
+:= is_priced (v : item_value) : bool =
+    ?= v ?|
+    | NoBuyer => false
+    | _ => true
+
+:== loot_value = { gold_scaled : i64; unpriced_scaled : i64; items_scaled : i64 }
+
+:= loot_scale () : i64 = 200000i64
+
+:= expected_gold_per_kill (v : loot_value) : i32 = conv ((v::gold_scaled + loot_scale () / 2i64) / loot_scale ())
+
+:= unpriced_share_percent (v : loot_value) : i32 =
+    ? v::items_scaled = 0i64 ?> 0i32 |: conv (v::unpriced_scaled * 100i64 / v::items_scaled)
+
+:== vital_part =
+    {
+        experience : units::amount experience_points
+        health : hp_amount
+        speed : units::amount speed_points
+    }
+
+:== guard_part = { armor : i32; defense_value : i32; target_distance : tile_amount; run_health : hp_amount }
+
+:== combat_stats = { vital : vital_part; guard : guard_part }
+
+:== offense_side = { attacks : array (timed offense); summons : array summon; max_summons : i32 }
+
+:== defense_side = { defenses : array (timed defense); resistances : array resistance }
+
+:== moveset = { offense : offense_side; defense : defense_side; loot : array drop }
+
+:== monster_kind = { name : string; stats : combat_stats; moves : moveset }
+
+:= hits (least : i32) (most : i32) : hit_range = { least = quantity::hp least; most = quantity::hp most }
+
+:= every_ms (value : i32) : ms_amount = quantity::ms value
+
+:= chance_percent (value : i32) : percent_amount = units::amount_of value
+
+:= tiles (value : i32) : tile_amount = quantity::tile_count value
+
+:= resists (e : element) (value : i32) : resistance = { against = e; amount = units::amount_of value }
+
+:= offense_at (ms : i32) (pct : i32) (m : move offense) : timed offense =
+    { every = every_ms ms; chance = chance_percent pct; act = m }
+
+:= defense_at (ms : i32) (pct : i32) (m : move defense) : timed defense =
+    { every = every_ms ms; chance = chance_percent pct; act = m }
+
+:= summoned (name : string) (chance : percent_amount) (every : ms_amount) (most : i32) : summon =
+    { name = name; chance = chance; every = every; most = most }
+
+:= no_attacks () : array (timed offense) = ;[]
+
+:= no_defenses () : array (timed defense) = ;[]
+
+:= no_resistances () : array resistance = ;[]
+
+:= no_summons () : array summon = ;[]
+
+:= no_loot () : array drop = ;[]
+
+///> c
+:# a_value_pays_its_gold_and_no_buyer_pays_nothing =
+    (gold_each (Coin coins::PlatinumCoin), gold_each (ShopSell 25), gold_each NoBuyer, is_priced NoBuyer, is_priced (ShopSell 1))
+    |> _assert_eq (100i32, 25i32, 0i32, false, true)
+
+///> c
+:# a_loot_value_gives_the_rounded_expected_gold_and_the_unpriced_share =
+    := v = { gold_scaled = 398000i64; unpriced_scaled = 20000i64; items_scaled = 222000i64 }
+    := none = { gold_scaled = 0i64; unpriced_scaled = 0i64; items_scaled = 0i64 }
+    (expected_gold_per_kill v, unpriced_share_percent v, expected_gold_per_kill none, unpriced_share_percent none)
+    |> _assert_eq (2i32, 9i32, 0i32, 0i32)
+
+:= attacks_of (k : monster_kind) : array (timed offense) =
+    := m = k::moves::offense
+    m::attacks
+
+:= defenses_of (k : monster_kind) : array (timed defense) =
+    := m = k::moves::defense
+    m::defenses
+
+:= resistances_of (k : monster_kind) : array resistance =
+    := m = k::moves::defense
+    m::resistances
+
+:= vitals (k : monster_kind) : i32 * i32 * i32 =
+    := s = k::stats::vital
+    units::value_of s::experience, units::value_of s::health, units::value_of s::speed
+
+:= armor_of (k : monster_kind) : i32 =
+    := s = k::stats::guard
+    s::armor
+
+:= max_summons_of (k : monster_kind) : i32 =
+    := m = k::moves::offense
+    m::max_summons
+
+:= summons_of (k : monster_kind) : array summon =
+    := m = k::moves::offense
+    m::summons
+
+:= summon_timing (s : summon) : i32 * i32 = units::value_of s::chance, units::value_of s::every
+
+:= larger (a : i32) (b : i32) : i32 = ? a > b ?> a |: b
+
+:= physical_melee_max (m : move offense) : i32 =
+    ?= m ?|
+    | Strike s =>
+        := h = s::hits
+        ? element_code s::element = 0 && is_melee s::reach ?> 0 - units::value_of h::most |: 0
+    | _ => 0
+
+:= timed_melee_max (t : timed offense) : i32 = physical_melee_max t::act
+
+:~ ^ melee_scan (a : array (timed offense)) (i : i32) (best : i32) : i32 =
+    ? i >= length a ?> best |: melee_scan a (i + 1) (larger best (timed_melee_max (index a i)))
+
+:= melee_max (k : monster_kind) : i32 = melee_scan (attacks_of k) 0 0
+
+:== shot = { chance : i32; most : i32; range : i32; every : i32 }
+
+:= no_shot () : shot = { chance = 0; most = 0; range = 0; every = 2000 }
+
+:= reach_range (r : reach) : i32 =
+    ?= r ?|
+    | Missile t => units::value_of t
+    | Burst b => units::value_of b::range
+    | _ => 0
+
+:= timed_shot (t : timed offense) : shot =
+    ?= t::act ?|
+    | Strike s =>
+        := range = reach_range s::reach
+        := h = s::hits
+        ? range > 0
+        ?> { chance = units::value_of t::chance; most = 0 - units::value_of h::most; range = range; every = units::value_of t::every }
+        |: no_shot ()
+    | _ => no_shot ()
+
+:= stronger_shot (a : shot) (b : shot) : shot = ? b::chance * b::most > a::chance * a::most ?> b |: a
+
+:~ ^ shot_scan (a : array (timed offense)) (i : i32) (best : shot) : shot =
+    ? i >= length a ?> best |: shot_scan a (i + 1) (stronger_shot best (timed_shot (index a i)))
+
+:= ranged_shot (k : monster_kind) : shot = shot_scan (attacks_of k) 0 (no_shot ())
+
+:~ ^ resist_scan (rs : array resistance) (code : i32) (i : i32) : percent_amount =
+    ? i >= length rs
+    ?> units::amount_of 0
+    |:
+        := r = index rs i
+        ? element_code r::against = code ?> r::amount |: resist_scan rs code (i + 1)
+
+:= resistance_to (k : monster_kind) (e : element) : percent_amount = resist_scan (resistances_of k) (element_code e) 0
+
+:= odd_offense (t : timed offense) : i32 =
+    ?= t::act ?|
+    | Unsupported _ => 1
+    | _ => 0
+
+:= odd_defense (t : timed defense) : i32 =
+    ?= t::act ?|
+    | Unsupported _ => 1
+    | _ => 0
+
+:~ ^ offense_scan (a : array (timed offense)) (i : i32) (n : i32) : i32 =
+    ? i >= length a ?> n |: offense_scan a (i + 1) (n + odd_offense (index a i))
+
+:~ ^ defense_scan (a : array (timed defense)) (i : i32) (n : i32) : i32 =
+    ? i >= length a ?> n |: defense_scan a (i + 1) (n + odd_defense (index a i))
+
+:= unsupported_count (k : monster_kind) : i32 = offense_scan (attacks_of k) 0 0 + defense_scan (defenses_of k) 0 0
+
+:= cyclops_vitals () : vital_part =
+    { experience = units::amount_of 150; health = quantity::hp 260; speed = units::amount_of 95 }
+
+:= cyclops_guard () : guard_part =
+    { armor = 17; defense_value = 20; target_distance = tiles 1; run_health = quantity::hp 0 }
+
+:= cyclops_stats () : combat_stats = { vital = cyclops_vitals (); guard = cyclops_guard () }
+
+:= cyclops_attacks () : array (timed offense) = ;[ offense_at 2000 100 (strike Physical (hits 0 (0 - 105)) Melee) ]
+
+:= cyclops_resistances () : array resistance =
+    ;[ resists Energy 25; resists Earth (0 - 10); resists Holy 20; resists Death (0 - 10) ]
+
+:= cyclops_offense () : offense_side = { attacks = cyclops_attacks (); summons = no_summons (); max_summons = 0 }
+
+:= cyclops_defense () : defense_side = { defenses = no_defenses (); resistances = cyclops_resistances () }
+
+:= cyclops_moves () : moveset = { offense = cyclops_offense (); defense = cyclops_defense (); loot = no_loot () }
+
+:= cyclops () : monster_kind = { name = "Cyclops"; stats = cyclops_stats (); moves = cyclops_moves () }
+
+:= demon_vitals () : vital_part =
+    { experience = units::amount_of 6000; health = quantity::hp 8200; speed = units::amount_of 128 }
+
+:= demon_guard () : guard_part =
+    { armor = 44; defense_value = 55; target_distance = tiles 1; run_health = quantity::hp 0 }
+
+:= demon_stats () : combat_stats = { vital = demon_vitals (); guard = demon_guard () }
+
+:= demon_attack_1 () : timed offense = offense_at 2000 100 (strike Physical (hits 0 (0 - 500)) Melee)
+
+:= demon_attack_2 () : timed offense = offense_at 2000 10 (strike ManaDrain (hits 0 (0 - 120)) (missile (tiles 7)))
+
+:= demon_attack_3 () : timed offense =
+    offense_at 2000 20 (strike Fire (hits (0 - 150) (0 - 250)) (burst (tiles 7) (tiles 7)))
+
+:= demon_attack_4 () : timed offense = offense_at 2000 10 (field Fire (burst (tiles 7) (tiles 1)))
+
+:= demon_attack_5 () : timed offense = offense_at 2000 10 (strike LifeDrain (hits (0 - 300) (0 - 480)) (beam (tiles 8)))
+
+:= demon_attack_6 () : timed offense = offense_at 2000 10 (strike Energy (hits (0 - 210) (0 - 300)) (missile (tiles 1)))
+
+:= demon_attack_7 () : timed offense = offense_at 2000 15 (slow (0 - 700) (every_ms 30000) (missile (tiles 1)))
+
+:= demon_attacks () : array (timed offense) =
+    ;[
+        demon_attack_1 ()
+        demon_attack_2 ()
+        demon_attack_3 ()
+        demon_attack_4 ()
+        demon_attack_5 ()
+        demon_attack_6 ()
+        demon_attack_7 ()
+    ]
+
+:= demon_defenses () : array (timed defense) =
+    ;[ defense_at 2000 15 (heal (hits 80 250)); defense_at 2000 15 (haste 320 (every_ms 5000)) ]
+
+:= demon_resistances () : array resistance =
+    ;[ resists Physical 25; resists Energy 50; resists Earth 40; resists Fire 100; resists LifeDrain 100 ]
+
+:= demon_summons () : array summon = ;[ summoned "fire elemental" (chance_percent 10) (every_ms 2000) 1 ]
+
+:= demon_offense () : offense_side = { attacks = demon_attacks (); summons = demon_summons (); max_summons = 1 }
+
+:= demon_defense () : defense_side = { defenses = demon_defenses (); resistances = demon_resistances () }
+
+:= demon_moves () : moveset = { offense = demon_offense (); defense = demon_defense (); loot = no_loot () }
+
+:= demon () : monster_kind = { name = "Demon"; stats = demon_stats (); moves = demon_moves () }
+
+///> c
+:# cyclops_matches_canary =
+    (vitals (cyclops ()), melee_max (cyclops ())) |> _assert_eq ((150i32, 260i32, 95i32), 105i32)
+
+///> c
+:# demon_keeps_attacks_and_defenses_apart =
+    := k = demon ()
+    (length (attacks_of k), length (defenses_of k), melee_max k, unsupported_count k)
+    |> _assert_eq (7i32, 2i32, 500i32, 0i32)
+
+///> c
+:# demon_resists_fire_fully_and_ice_not_at_all =
+    := k = demon ()
+    (units::value_of (resistance_to k Fire), units::value_of (resistance_to k Ice)) |> _assert_eq (100i32, 0i32)
+
+///> c
+:# a_heal_is_not_an_attack fails "Unification failure" =
+    offense_at 2000 15 (heal (hits 80 250))
+
+///> c
+:# percent_is_not_hitpoints fails "Unification failure" =
+    units::plus (chance_percent 10) (quantity::hp 10)

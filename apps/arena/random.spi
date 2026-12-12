@@ -59,7 +59,7 @@
 := drink_noted (r : turn) (at : i32) (drunk : bool) : () =
     ? drunk
     ?> gauge::note (("heal (potion) at health " ++#? r::health ++# " t=" ++#? at))
-    |: gauge::note (("heal dropped by the action gate at health " ++#? r::health))
+    |: gauge::note (("heal dropped by the action throttle at health " ++#? r::health))
 
 := drank (r : turn) (t : counts) (next_step_at : i32) : stepped =
     := at = scoreboard::elapsed r::a::pace
@@ -107,7 +107,7 @@
     := h = heading_of (random' 1i32 9i32)
     ? client::step h::dx h::dy
     ?> { t ?| retreats = t::retreats + 1 }, r::now + step_cost h
-    |: { t ?| gated = t::gated + 1 }, next_step_at
+    |: { t ?| throttled = t::throttled + 1 }, next_step_at
 
 := step_somewhere (r : turn) (t : counts) (next_step_at : i32) : stepped =
     ? r::now >= next_step_at && client::player_walking () = !-

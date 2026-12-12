@@ -10,11 +10,11 @@ $spiral = (Resolve-Path (Join-Path $repo 'deps/spiral')).Path
 $out = (New-Item -ItemType Directory -Force (Join-Path $repo 'target/map')).FullName
 $env:SPIRAL_COMPILER_PACKAGE_DIR = Join-Path $spiral 'deps/The-Spiral-Language/VS Code Plugin'
 $env:SPIRAL_WORKSPACE_ROOT = Join-Path $spiral 'apps/compiler'
-$dotnet = Join-Path $env:LOCALAPPDATA "spiral-bin/toolchains/dotnet/dotnet$(if ($IsWindows) { '.exe' })"
-$compiler = Join-Path $env:LOCALAPPDATA 'spiral-bin/bin/single-flight/SpiralCompiler/Release/net11.0/SpiralCompiler.dll'
+. (Join-Path $spiral 'apps/compiler/scripts/env.ps1')
+$spiralc = Get-SpiralCompilerCommand
 $units = @(@{ Spi = 'apps/map_kinds/map_kinds.spi'; Rs = 'apps/map_kinds/kinds.rs' }, @{ Spi = 'apps/map_items/map_items.spi'; Rs = 'apps/map_items/items.rs' }, @{ Spi = 'apps/map_walk/map_walk.spi'; Rs = 'apps/map_walk/walk.rs' }, @{ Spi = 'apps/map/map.spi'; Rs = 'apps/map/map.rs' })
 foreach ($unit in $units) {
-    & $dotnet $compiler --backend Rust (Join-Path $repo $unit.Spi) (Join-Path $repo $unit.Rs)
+    & $spiralc.Program @($spiralc.Arguments) --backend Rust (Join-Path $repo $unit.Spi) (Join-Path $repo $unit.Rs)
     if ($LASTEXITCODE -ne 0) { throw "map / spiral compile failed for $($unit.Spi) ($LASTEXITCODE)" }
 }
 Push-Location $repo
@@ -53,14 +53,14 @@ if ($committedText -ne $dumpText.Replace("`n", '\n')) {
 }
 "map / walkability dump matches $regionName ($($dump.Count - 1) rows)"
 
-$terrainPath = Join-Path $repo 'src/terrain.spi'
+$terrainPath = Join-Path $repo 'lib/terrain.spi'
 $terrain = [Collections.Generic.List[string]]::new([string[]](Get-Content $terrainPath))
 $differ = [Collections.Generic.List[string]]::new()
 $scratch = Join-Path $out 'generated-definitions.spi'
 [IO.File]::WriteAllText($scratch, ($generated -join "`n") + "`n")
-& $dotnet $compiler format $scratch | Out-Null
+& $spiralc.Program @($spiralc.Arguments) format $scratch | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "map / formatting the generated definitions failed ($LASTEXITCODE)" }
-& $dotnet $compiler format --spelling symbols $scratch | Out-Null
+& $spiralc.Program @($spiralc.Arguments) format --spelling symbols $scratch | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "map / respelling the generated definitions failed ($LASTEXITCODE)" }
 $definitions = [Collections.Generic.List[object]]::new()
 foreach ($line in Get-Content $scratch) {
@@ -93,7 +93,7 @@ foreach ($definition in $definitions) {
     if ($at -lt 0) {
         $root = $roots | Where-Object { $name.StartsWith($_ + '_') } | Select-Object -First 1
         $rootAt = if ($root) { Find-Definition $root } else { -1 }
-        if ($rootAt -lt 0) { throw "map / src/terrain.spi has no definition of $name or of its table" }
+        if ($rootAt -lt 0) { throw "map / lib/terrain.spi has no definition of $name or of its table" }
         $terrain.InsertRange($rootAt, [string[]]($laidOut + ''))
         $differ.Add($name)
         continue
@@ -105,11 +105,11 @@ foreach ($definition in $definitions) {
         $terrain.InsertRange($at, $laidOut)
     }
 }
-if (!$differ.Count) { "map / src/terrain.spi matches the server map ($($definitions.Count) definitions)"; return }
+if (!$differ.Count) { "map / lib/terrain.spi matches the server map ($($definitions.Count) definitions)"; return }
 $summary = "$($differ.Count) of $($definitions.Count) definitions ($(@($differ | Select-Object -First 6) -join ', ')$(if ($differ.Count -gt 6) { ', ...' }))"
 if ($Update) {
     [IO.File]::WriteAllText($terrainPath, ($terrain -join "`n") + "`n")
-    "map / rewrote $summary in src/terrain.spi from the server map"
+    "map / rewrote $summary in lib/terrain.spi from the server map"
 } else {
-    throw "map / src/terrain.spi differs from the server map in $summary; rerun with -Update to rewrite them"
+    throw "map / lib/terrain.spi differs from the server map in $summary; rerun with -Update to rewrite them"
 }

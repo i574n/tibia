@@ -145,7 +145,7 @@
 
 :| retreat =
     | Stepped
-    | Gated
+    | Throttled
     | Cornered
 
 :== spot = client::spot
@@ -208,7 +208,7 @@
     ? client::step o::dx o::dy ?>
         step_note r o
         Stepped, r::now + step_cost o
-    |: Gated, 0
+    |: Throttled, 0
 
 :~ ^ attempt_from (r : retreat_ctx) (slot : i32) : retreat * i32 =
     ? slot >= slots ()
@@ -303,7 +303,7 @@
 := sighted (m : moment) (b : sighting) : client::creature = client::member m::sense::people b::index
 
 := heal_noted (m : moment) (drunk : bool) : () =
-    := what = ? drunk ?> "heal (potion) at health " |: "heal dropped by the action gate at health "
+    := what = ? drunk ?> "heal (potion) at health " |: "heal dropped by the action throttle at health "
     gauge::note ((what ++#? m::health))
 
 := drank (m : moment) (t : counts) (k : clocks) : clocked =
@@ -359,7 +359,7 @@
 := retreat_counted (outcome : retreat) (step_at : i32) (t : counts) (k : clocks) : acted =
     ?= outcome ?|
     | Stepped => stepped_away step_at t k
-    | Gated => !-, { t ?| gated = t::gated + 1 }, k
+    | Throttled => !-, { t ?| throttled = t::throttled + 1 }, k
     | Cornered => !-, { t ?| cornered = t::cornered + 1 }, k
 
 := danger_spot (s : sensed) (first : i32) : client::spot = client::creature_spot (client::member s::people first)

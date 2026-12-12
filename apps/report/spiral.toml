@@ -1,9 +1,12 @@
 packageDir = '../../deps/spiral/lib'
 packages = ['|core-', 'spiral-']
 modules = '''
+metric_rows
+bench_rows
 run_report
 acceptance
 tfs_cpu_borrow_hugepage
 tfs_cpu_core_rerun
 tfs_gpu_tiled_grid
+tfs_m5_ranking
 '''

@@ -87,20 +87,28 @@
 
 := line_reach (line : string) : string =
     := len = tiles_of (field_int line "length")
-    ? field_int line "spread" = 0 ?> "(beam " ++ len ++ ")" |: "(wave " ++ len ++ " " ++ literal (field_int line "spread") ++ ")"
+    ? field_int line "spread" = 0
+    ?> "(beam " ++ len ++ ")"
+    |: "(wave " ++ len ++ " " ++ literal (field_int line "spread") ++ ")"
 
 := targeted (line : string) : bool = field_text line "target" = "true" || has_field line "range"
 
 := area_reach (line : string) : string =
     := radius = tiles_of (field_int line "radius")
-    ? targeted line ?> "(burst " ++ tiles_of (field_int line "range") ++ " " ++ radius ++ ")" |: "(ring " ++ radius ++ ")"
+    ? targeted line
+    ?> "(burst " ++ tiles_of (field_int line "range") ++ " " ++ radius ++ ")"
+    |: "(ring " ++ radius ++ ")"
 
-:= point_reach (line : string) : string = ? has_field line "range" ?> "(missile " ++ tiles_of (field_int line "range") ++ ")" |: "Melee"
+:= point_reach (line : string) : string =
+    ? has_field line "range"
+    ?> "(missile " ++ tiles_of (field_int line "range") ++ ")"
+    |: "Melee"
 
 := reach_of (line : string) : string =
     ? has_field line "length" ?> line_reach line |: ? has_field line "radius" ?> area_reach line |: point_reach line
 
-:= hits_of (line : string) : string = "(hits " ++ literal (field_int line "minDamage") ++ " " ++ literal (field_int line "maxDamage") ++ ")"
+:= hits_of (line : string) : string =
+    "(hits " ++ literal (field_int line "minDamage") ++ " " ++ literal (field_int line "maxDamage") ++ ")"
 
 := field_element (name : string) : string =
     ?= name ?|
@@ -115,29 +123,49 @@
 
 := speed_change (line : string) : i32 = field_int line "speedChange"
 
-:= combat_move (line : string) : string = "strike " ++ element_of (field_text line "type") ++ " " ++ hits_of line ++ " " ++ reach_of line
+:= combat_move (line : string) : string =
+    "strike " ++ element_of (field_text line "type") ++ " " ++ hits_of line ++ " " ++ reach_of line
 
 := is_combat (line : string) : bool = field_text line "name" = "combat" && element_of (field_text line "type") <> ""
 
 := is_slow (line : string) : bool = field_text line "name" = "speed" && speed_change line < 0
 
-:= slow_move (line : string) : string = "slow " ++ literal (speed_change line) ++ " " ++ lasting line ++ " " ++ reach_of line
+:= slow_move (line : string) : string =
+    "slow " ++ literal (speed_change line) ++ " " ++ lasting line ++ " " ++ reach_of line
 
 := other_offense (name : string) (line : string) : string =
-    ? field_element name <> "" ?> "field " ++ field_element name ++ " " ++ reach_of line |: ? is_slow line ?> slow_move line |: unsupported name
+    ? field_element name <> ""
+    ?> "field " ++ field_element name ++ " " ++ reach_of line
+    |:
+        ? is_slow line
+        ?> slow_move line
+        |: unsupported name
 
 := offense_move (line : string) : string =
     := name = field_text line "name"
-    ? name = "melee" ?> "strike Physical " ++ hits_of line ++ " Melee" |: ? is_combat line ?> combat_move line |: other_offense name line
+    ? name = "melee"
+    ?> "strike Physical " ++ hits_of line ++ " Melee"
+    |:
+        ? is_combat line
+        ?> combat_move line
+        |: other_offense name line
 
 := is_heal (line : string) : bool = field_text line "name" = "combat" && field_text line "type" = "COMBAT_HEALING"
 
 := is_haste (line : string) : bool = field_text line "name" = "speed" && speed_change line > 0
 
 := buff_move (name : string) (line : string) : string =
-    ? is_haste line ?> "haste " ++ literal (speed_change line) ++ " " ++ lasting line |: ? name = "invisible" ?> "invisible " ++ lasting line |: unsupported name
+    ? is_haste line
+    ?> "haste " ++ literal (speed_change line) ++ " " ++ lasting line
+    |:
+        ? name = "invisible"
+        ?> "invisible " ++ lasting line
+        |: unsupported name
 
-:= defense_move (line : string) : string = ? is_heal line ?> "heal " ++ hits_of line |: buff_move (field_text line "name") line
+:= defense_move (line : string) : string =
+    ? is_heal line
+    ?> "heal " ++ hits_of line
+    |: buff_move (field_text line "name") line
 
 := timing (line : string) : string = literal (field_int line "interval") ++ " " ++ literal (field_int line "chance")
 
@@ -146,15 +174,25 @@
     ? e = "" || field_int line "percent" = 0 ?> "" |: "resists " ++ e ++ " " ++ literal (field_int line "percent")
 
 := summon_timing (line : string) : string =
-    "(chance_percent " ++ literal (field_int line "chance") ++ ") (every_ms " ++ literal (field_int line "interval") ++ ")"
+    "(chance_percent "
+    ++ literal (field_int line "chance")
+    ++ ") (every_ms "
+    ++ literal (field_int line "interval")
+    ++ ")"
 
 := summon_entry (line : string) : string =
     "summoned \"" ++ field_text line "name" ++ "\" " ++ summon_timing line ++ " " ++ literal (field_int line "count")
 
-:= scalar_value (t : string) (prefix : string) : string = sm'::trim_end_suffix "," (sm'::trim (after (text_length prefix) t))
+:= scalar_value (t : string) (prefix : string) : string =
+    sm'::trim_end_suffix "," (sm'::trim (after (text_length prefix) t))
 
 :~ ^ scalar_from (lines : array string) (prefix : string) (i : i32) : string =
-    ? i >= length lines ?> "" |: ? sm'::starts_with prefix (sm'::trim (index lines i)) ?> scalar_value (sm'::trim (index lines i)) prefix |: scalar_from lines prefix (i + 1)
+    ? i >= length lines
+    ?> ""
+    |:
+        ? sm'::starts_with prefix (sm'::trim (index lines i))
+        ?> scalar_value (sm'::trim (index lines i)) prefix
+        |: scalar_from lines prefix (i + 1)
 
 := scalar (lines : array string) (prefix : string) : string = scalar_from lines prefix 0
 
@@ -180,7 +218,9 @@
     sm'::ends_with "}" t || sm'::ends_with "}," t
 
 :~ ^ open_from (lines : array string) (i : i32) (n : i32) : i32 =
-    ? i >= length lines ?> n |: open_from lines (i + 1) (? is_entry (index lines i) && not (is_closed_entry (index lines i)) ?> n + 1 |: n)
+    ? i >= length lines
+    ?> n
+    |: open_from lines (i + 1) (? is_entry (index lines i) && not (is_closed_entry (index lines i)) ?> n + 1 |: n)
 
 :~ ^ entries_in (lines : array string) (i : i32) (c : i32) : i32 =
     ? not (in_block lines i) ?> c |: entries_in lines (i + 1) (? is_entry (index lines i) ?> c + 1 |: c)
@@ -192,19 +232,31 @@
 := with_part (acc : string) (part : string) : string = ? part = "" ?> acc |: ? acc = "" ?> part |: acc ++ "; " ++ part
 
 :~ ^ joined_from (lines : array string) (render : string -> string) (i : i32) (acc : string) : string =
-    ? not (in_block lines i) ?> acc |: joined_from lines render (i + 1) (with_part acc (? is_entry (index lines i) ?> render (index lines i) |: ""))
+    ? not (in_block lines i)
+    ?> acc
+    |: joined_from lines render (i + 1) (with_part acc (? is_entry (index lines i) ?> render (index lines i) |: ""))
 
-:= joined_block (lines : array string) (header : string) (render : string -> string) : string = joined_from lines render (block_from lines header) ""
+:= joined_block (lines : array string) (header : string) (render : string -> string) : string =
+    joined_from lines render (block_from lines header) ""
 
 :== list_spec = { name : string; type_text : string; empty : string }
 
 := chunk_size () : i32 = 4
 
-:= first_item (rest : string) : string = ? sm'::index_of "; " rest < 0 ?> rest |: sm'::substring 0 (sm'::index_of "; " rest) rest
+:= first_item (rest : string) : string =
+    ? sm'::index_of "; " rest < 0
+    ?> rest
+    |: sm'::substring 0 (sm'::index_of "; " rest) rest
 
-:= other_items (rest : string) : string = ? sm'::index_of "; " rest < 0 ?> "" |: after (sm'::index_of "; " rest + 2) rest
+:= other_items (rest : string) : string =
+    ? sm'::index_of "; " rest < 0
+    ?> ""
+    |: after (sm'::index_of "; " rest + 2) rest
 
-:~ ^ chunk_of (rest : string) (k : i32) : string = ? k = 0 || rest = "" ?> "" |: with_part (first_item rest) (chunk_of (other_items rest) (k - 1))
+:~ ^ chunk_of (rest : string) (k : i32) : string =
+    ? k = 0 || rest = ""
+    ?> ""
+    |: with_part (first_item rest) (chunk_of (other_items rest) (k - 1))
 
 :~ ^ drop_items (rest : string) (k : i32) : string = ? k = 0 ?> rest |: drop_items (other_items rest) (k - 1)
 
@@ -217,7 +269,10 @@
 := list_head (s : list_spec) (name : string) : string = "\n\n:= " ++ name ++ " () : " ++ s::type_text ++ " = "
 
 := part_def (s : list_spec) (items : string) (p : i32) : string =
-    list_head s (part_name s p) ++ ";[ " ++ chunk_of (drop_items items ((p - 1) * chunk_size ())) (chunk_size ()) ++ " ]"
+    list_head s (part_name s p)
+    ++ ";[ "
+    ++ chunk_of (drop_items items ((p - 1) * chunk_size ())) (chunk_size ())
+    ++ " ]"
 
 :~ ^ parts_upto (s : list_spec) (items : string) (p : i32) (n : i32) : string =
     ? p > n ?> "" |: part_def s items p ++ parts_upto s items (p + 1) n
@@ -229,7 +284,9 @@
 
 := list_text (s : list_spec) (items : string) : string =
     := n = part_count items
-    ? n <= 1 ?> list_head s s::name ++ small_list s items |: parts_upto s items 1 n ++ list_head s s::name ++ appended s 1 n
+    ? n <= 1
+    ?> list_head s s::name ++ small_list s items
+    |: parts_upto s items 1 n ++ list_head s s::name ++ appended s 1 n
 
 :| entry_kind =
     | Attack
@@ -264,9 +321,14 @@
     ? j > c ?> "" |: entry_name f k j ++ " ()" ++ (? j < c ?> "; " |: "") ++ names_upto f k (j + 1) c
 
 := kind_spec (f : string) (k : entry_kind) : list_spec =
-    { name = f ++ "_" ++ kind_word k ++ "s"; type_text = "array (" ++ kind_type k ++ ")"; empty = "no_" ++ kind_word k ++ "s ()" }
+    {
+        name = f ++ "_" ++ kind_word k ++ "s"
+        type_text = "array (" ++ kind_type k ++ ")"
+        empty = "no_" ++ kind_word k ++ "s ()"
+    }
 
-:= list_def (f : string) (k : entry_kind) (c : i32) : string = list_text (kind_spec f k) (? c = 0 ?> "" |: names_upto f k 1 c)
+:= list_def (f : string) (k : entry_kind) (c : i32) : string =
+    list_text (kind_spec f k) (? c = 0 ?> "" |: names_upto f k 1 c)
 
 := kind_block (lines : array string) (f : string) (k : entry_kind) : string =
     := s = block_from lines (kind_header k)
@@ -277,21 +339,37 @@
 
 :~ ^ words_from (rest : string) (acc : string) : string =
     := at = sm'::index_of " " rest
-    ? at < 0 ?> acc ++ capitalized rest |: words_from (after (at + 1) rest) (acc ++ capitalized (sm'::substring 0 at rest))
+    ? at < 0
+    ?> acc ++ capitalized rest
+    |: words_from (after (at + 1) rest) (acc ++ capitalized (sm'::substring 0 at rest))
 
 := constructor_name (name : string) : string = words_from (sm'::replace "'" "" (sm'::replace "-" " " name)) ""
 
-:= function_name (name : string) : string = sm'::to_lower (sm'::replace " " "_" (sm'::replace "'" "" (sm'::replace "-" "_" name)))
+:= function_name (name : string) : string =
+    sm'::to_lower (sm'::replace " " "_" (sm'::replace "'" "" (sm'::replace "-" "_" name)))
 
-:= monster_name_of (lines : array string) : string = sm'::trim_end_suffix "\")" (scalar lines "local mType = Game.createMonsterType(\"")
+:= monster_name_of (lines : array string) : string =
+    sm'::trim_end_suffix "\")" (scalar lines "local mType = Game.createMonsterType(\"")
 
 := stat (lines : array string) (prefix : string) : string = literal (int_of (scalar lines prefix))
 
 := stats_head (lines : array string) : string =
-    "experience = units::amount_of " ++ stat lines "monster.experience =" ++ "; health = quantity::hp " ++ stat lines "monster.maxHealth =" ++ "; speed = units::amount_of " ++ stat lines "monster.speed ="
+    "experience = units::amount_of "
+    ++ stat lines "monster.experience ="
+    ++ "; health = quantity::hp "
+    ++ stat lines "monster.maxHealth ="
+    ++ "; speed = units::amount_of "
+    ++ stat lines "monster.speed ="
 
 := stats_tail (lines : array string) : string =
-    "armor = " ++ stat lines "armor =" ++ "; defense_value = " ++ stat lines "defense =" ++ "; target_distance = tiles " ++ stat lines "targetDistance =" ++ "; run_health = quantity::hp " ++ stat lines "runHealth ="
+    "armor = "
+    ++ stat lines "armor ="
+    ++ "; defense_value = "
+    ++ stat lines "defense ="
+    ++ "; target_distance = tiles "
+    ++ stat lines "targetDistance ="
+    ++ "; run_health = quantity::hp "
+    ++ stat lines "runHealth ="
 
 := part_record (f : string) (part : string) (type_text : string) (fields : string) : string =
     "\n\n:= " ++ f ++ "_" ++ part ++ " () : " ++ type_text ++ " = { " ++ fields ++ " }"
@@ -299,7 +377,8 @@
 := stats_whole (f : string) : string = "vital = " ++ f ++ "_vitals (); guard = " ++ f ++ "_guard ()"
 
 := stats_def (lines : array string) (f : string) : string =
-    := parts = part_record f "vitals" "vital_part" (stats_head lines) ++ part_record f "guard" "guard_part" (stats_tail lines)
+    := parts =
+        part_record f "vitals" "vital_part" (stats_head lines) ++ part_record f "guard" "guard_part" (stats_tail lines)
     parts ++ part_record f "stats" "combat_stats" (stats_whole f)
 
 := resist_def (lines : array string) (f : string) : string =
@@ -310,51 +389,236 @@
     := s = { name = f ++ "_summons"; type_text = "array summon"; empty = "no_summons ()" }
     list_text s (joined_block lines "monster.summon = {" summon_entry)
 
+:= xml_int (tag : string) (key : string) : i32 =
+    := marker = " " ++ key ++ "=\""
+    := rest = after (sm'::index_of marker tag + text_length marker) tag
+    int_of (sm'::substring 0 (sm'::index_of "\"" rest) rest)
+
+:= tag_window () : i32 = 400
+
+:= item_id_of (items : string) (name : string) : i32 =
+    := at = sm'::index_of ("name=\"" ++ sm'::to_lower name ++ "\"") items
+    ? at < 0
+    ?> 0 - 1
+    |:
+        := from = ? at < tag_window () ?> 0 |: at - tag_window ()
+        := head = sm'::substring from (at - from) items
+        := tag = after (sm'::last_index_of "<item " head) head
+        ? sm'::index_of " fromid=\"" tag >= 0 ?> xml_int tag "fromid" |: xml_int tag "id"
+
+:= drop_most (line : string) : i32 = ? has_field line "maxCount" ?> field_int line "maxCount" |: 1
+
+:== sources = { items : string; shops : array string }
+
+:= drop_item (src : sources) (line : string) : i32 =
+    ? has_field line "id" ?> field_int line "id" |: item_id_of src::items (field_text line "name")
+
+:= coin_of_item (id : i32) : string =
+    ? id = 3031 ?> "coins::GoldCoin" |: ? id = 3035 ?> "coins::PlatinumCoin" |: ? id = 3043 ?> "coins::CrystalCoin" |: ""
+
+:= shop_sell (line : string) (id : i32) : i32 =
+    ? has_field line "clientId" && field_int line "clientId" = id && has_field line "sell" ?> field_int line "sell" |: 0
+
+:~ ^ best_sell_from (shops : array string) (id : i32) (i : i32) (best : i32) : i32 =
+    ? i >= length shops
+    ?> best
+    |:
+        := sell = shop_sell (index shops i) id
+        best_sell_from shops id (i + 1) (? sell > best ?> sell |: best)
+
+:= value_text (src : sources) (id : i32) : string =
+    := coin = coin_of_item id
+    ? coin <> ""
+    ?> "Coin " ++ coin
+    |:
+        := sell = best_sell_from src::shops id 0 0
+        ? sell > 0 ?> "ShopSell " ++ literal sell |: "NoBuyer"
+
+:= loot_entry (src : sources) (line : string) : string =
+    := id = drop_item src line
+    ? id < 0
+    ?> ""
+    |:
+        "{ item = "
+        ++ literal id
+        ++ "; chance = units::amount_of "
+        ++ literal (field_int line "chance")
+        ++ "; most = "
+        ++ literal (drop_most line)
+        ++ "; value = "
+        ++ value_text src id
+        ++ " }"
+
+:= loot_header () : string = "monster.loot = {"
+
+:= loot_name (f : string) (n : i32) : string = f ++ "_loot_" ++ show n
+
+:~ ^ loot_defs_upto (lines : array string) (src : sources) (f : string) (s : i32) (j : i32) (c : i32) : string =
+    ? j > c
+    ?> ""
+    |:
+        := e = loot_entry src (nth_entry lines s j)
+        (? e = "" ?> "" |: "\n\n:= " ++ loot_name f j ++ " () : drop = " ++ e) ++ loot_defs_upto lines src f s (j + 1) c
+
+:~ ^ loot_names_upto (lines : array string) (src : sources) (f : string) (s : i32) (j : i32) (c : i32) (acc : string) : string =
+    ? j > c
+    ?> acc
+    |:
+        := e = loot_entry src (nth_entry lines s j)
+        loot_names_upto lines src f s (j + 1) c (? e = "" ?> acc |: with_part acc (loot_name f j ++ " ()"))
+
+:= loot_def (lines : array string) (f : string) (src : sources) : string =
+    := s = block_from lines (loot_header ())
+    := c = entries_in lines s 0
+    := spec = { name = f ++ "_loot"; type_text = "array drop"; empty = "no_loot ()" }
+    loot_defs_upto lines src f s 1 c ++ list_text spec (loot_names_upto lines src f s 1 c "")
+
+:~ ^ unresolved_from (lines : array string) (src : sources) (i : i32) (c : i32) : i32 =
+    ? not (in_block lines i)
+    ?> c
+    |: unresolved_from lines src (i + 1) (c + (? is_entry (index lines i) && drop_item src (index lines i) < 0 ?> 1 |: 0))
+
+:= show64 (n : i64) : string = sm'::obj_to_string n
+
+:= value_gold (src : sources) (id : i32) : i32 =
+    ? id = 3031 ?> 1i32 |: ? id = 3035 ?> 100i32 |: ? id = 3043 ?> 10000i32 |: best_sell_from src::shops id 0 0
+
+:== loot_sums = { gold : i64; unpriced : i64; items : i64 }
+
+:= drop_scaled (line : string) : i64 = conv (field_int line "chance") * conv (drop_most line + 1i32)
+
+:= summed (src : sources) (acc : loot_sums) (line : string) : loot_sums =
+    := id = drop_item src line
+    ? id < 0
+    ?> acc
+    |:
+        := scaled = drop_scaled line
+        := gold = value_gold src id
+        {
+            gold = acc::gold + scaled * conv gold
+            unpriced = acc::unpriced + (? gold = 0i32 ?> scaled |: 0i64)
+            items = acc::items + scaled
+        }
+
+:~ ^ sums_from (lines : array string) (src : sources) (i : i32) (acc : loot_sums) : loot_sums =
+    ? not (in_block lines i)
+    ?> acc
+    |: sums_from lines src (i + 1) (? is_entry (index lines i) ?> summed src acc (index lines i) |: acc)
+
+:= loot_value_def (lines : array string) (f : string) (src : sources) : string =
+    := s = sums_from lines src (block_from lines (loot_header ())) { gold = 0i64; unpriced = 0i64; items = 0i64 }
+    "\n\n:= "
+    ++ f
+    ++ "_loot_value () : loot_value = { gold_scaled = "
+    ++ show64 s::gold
+    ++ "i64; unpriced_scaled = "
+    ++ show64 s::unpriced
+    ++ "i64; items_scaled = "
+    ++ show64 s::items
+    ++ "i64 }"
+
+:= unpriced_line (src : sources) (line : string) : i32 =
+    := id = drop_item src line
+    ? id >= 0 && value_text src id = "NoBuyer" ?> 1 |: 0
+
+:~ ^ unpriced_from (lines : array string) (src : sources) (i : i32) (c : i32) : i32 =
+    ? not (in_block lines i)
+    ?> c
+    |: unpriced_from lines src (i + 1) (c + (? is_entry (index lines i) ?> unpriced_line src (index lines i) |: 0))
+
+:= loot_counts (lines : array string) (src : sources) : string =
+    := s = block_from lines (loot_header ())
+    " loot="
+    ++ show (entries_in lines s 0)
+    ++ " unresolved_loot="
+    ++ show (unresolved_from lines src s 0)
+    ++ " no_buyer="
+    ++ show (unpriced_from lines src s 0)
+
 := offense_fields (lines : array string) (f : string) : string =
     "attacks = " ++ f ++ "_attacks (); summons = " ++ f ++ "_summons (); max_summons = " ++ stat lines "maxSummons ="
 
 := defense_fields (f : string) : string = "defenses = " ++ f ++ "_defenses (); resistances = " ++ f ++ "_resistances ()"
 
-:= moves_whole (f : string) : string = "offense = " ++ f ++ "_offense (); defense = " ++ f ++ "_defense (); loot = no_loot ()"
+:= moves_whole (f : string) : string =
+    "offense = " ++ f ++ "_offense (); defense = " ++ f ++ "_defense (); loot = " ++ f ++ "_loot ()"
 
 := moves_def (lines : array string) (f : string) : string =
-    := sides = part_record f "offense" "offense_side" (offense_fields lines f) ++ part_record f "defense" "defense_side" (defense_fields f)
+    := sides =
+        part_record f "offense" "offense_side" (offense_fields lines f)
+        ++ part_record f "defense" "defense_side" (defense_fields f)
     sides ++ part_record f "moves" "moveset" (moves_whole f)
 
 := kind_def (f : string) (name : string) : string =
-    "\n\n:= " ++ f ++ " () : monster_kind = { name = \"" ++ name ++ "\"; stats = " ++ f ++ "_stats (); moves = " ++ f ++ "_moves () }"
+    "\n\n:= "
+    ++ f
+    ++ " () : monster_kind = { name = \""
+    ++ name
+    ++ "\"; stats = "
+    ++ f
+    ++ "_stats (); moves = "
+    ++ f
+    ++ "_moves () }"
 
-:= moves_text (lines : array string) (f : string) : string =
-    kind_block lines f Attack ++ kind_block lines f Defense ++ resist_def lines f ++ summon_def lines f ++ moves_def lines f
+:= moves_text (lines : array string) (f : string) (src : sources) : string =
+    kind_block lines f Attack
+    ++ kind_block lines f Defense
+    ++ resist_def lines f
+    ++ summon_def lines f
+    ++ loot_def lines f src
+    ++ loot_value_def lines f src
+    ++ moves_def lines f
 
-:= monster_text (lines : array string) : string =
+:= monster_text (lines : array string) (src : sources) : string =
     := name = monster_name_of lines
     := f = function_name name
-    stats_def lines f ++ moves_text lines f ++ kind_def f name
+    stats_def lines f ++ moves_text lines f src ++ kind_def f name
 
-:= odd_line (k : entry_kind) (line : string) : i32 = ? sm'::index_of "unsupported_move" (kind_entry k line) >= 0 ?> 1 |: 0
+:= odd_line (k : entry_kind) (line : string) : i32 =
+    ? sm'::index_of "unsupported_move" (kind_entry k line) >= 0
+    ?> 1
+    |: 0
 
 :~ ^ odd_from (lines : array string) (k : entry_kind) (i : i32) (c : i32) : i32 =
-    ? not (in_block lines i) ?> c |: odd_from lines k (i + 1) (c + (? is_entry (index lines i) ?> odd_line k (index lines i) |: 0))
+    ? not (in_block lines i)
+    ?> c
+    |: odd_from lines k (i + 1) (c + (? is_entry (index lines i) ?> odd_line k (index lines i) |: 0))
 
 := odd_count (lines : array string) (k : entry_kind) : i32 = odd_from lines k (block_from lines (kind_header k)) 0
 
 := count_of (lines : array string) (k : entry_kind) : i32 = entries_in lines (block_from lines (kind_header k)) 0
 
 := counts_text (lines : array string) : string =
-    " attacks=" ++ show (count_of lines Attack) ++ " defenses=" ++ show (count_of lines Defense) ++ " unsupported=" ++ show (odd_count lines Attack + odd_count lines Defense)
+    " attacks="
+    ++ show (count_of lines Attack)
+    ++ " defenses="
+    ++ show (count_of lines Defense)
+    ++ " unsupported="
+    ++ show (odd_count lines Attack + odd_count lines Defense)
 
-:= summary_of (path : string) (lines : array string) : string =
-    "bestiary-gen " ++ monster_name_of lines ++ counts_text lines ++ " open_entries=" ++ show (open_from lines 0 0) ++ " file=" ++ path
+:= summary_of (path : string) (lines : array string) (src : sources) : string =
+    "bestiary-gen "
+    ++ monster_name_of lines
+    ++ counts_text lines
+    ++ loot_counts lines src
+    ++ " open_entries="
+    ++ show (open_from lines 0 0)
+    ++ " file="
+    ++ path
 
 :== generated = { body : string; names : string; summary : string }
 
 := union_line (name : string) : string = "    | " ++ constructor_name name ++ "\n"
 
-:= add_lines (g : generated) (path : string) (lines : array string) : generated =
-    { body = g::body ++ monster_text lines; names = g::names ++ union_line (monster_name_of lines); summary = g::summary ++ summary_of path lines ++ "\n" }
+:= add_lines (g : generated) (src : sources) (path : string) (lines : array string) : generated =
+    {
+        body = g::body ++ monster_text lines src
+        names = g::names ++ union_line (monster_name_of lines)
+        summary = g::summary ++ summary_of path lines src ++ "\n"
+    }
 
-:= add_file (g : generated) (path : string) : generated = add_lines g path (sm'::lines (file_system::read_all_text path))
+:= add_file (g : generated) (src : sources) (path : string) : generated =
+    add_lines g src path (sm'::lines (file_system::read_all_text path))
 
 := first_path (rest : string) : string =
     := at = sm'::index_of ";" rest
@@ -364,16 +628,21 @@
     := at = sm'::index_of ";" rest
     ? at < 0 ?> "" |: after (at + 1) rest
 
-:~ ^ files (rest : string) (g : generated) : generated = ? first_path rest = "" ?> g |: files (after_first rest) (add_file g (first_path rest))
+:~ ^ files (src : sources) (rest : string) (g : generated) : generated =
+    ? first_path rest = ""
+    ?> g
+    |: files src (after_first rest) (add_file g src (first_path rest))
 
 := module_header () : string = "///- --package .\n:# monsters static =\n    :< testing\n\n:< bestiary"
 
-:= render (g : generated) : string = module_header () ++ g::body ++ "\n\n:| monster_name =\n" ++ g::names ++ "\n" ++ g::summary
+:= render (g : generated) : string =
+    module_header () ++ g::body ++ "\n\n:| monster_name =\n" ++ g::names ++ "\n" ++ g::summary
 
 ///> rust
 :# fields_read_from_a_canary_attack_line =
     := line = "\t{ name = \"combat\", chance = 10, maxDamage = -480, length = 8 },"
-    (field_text line "name", field_int line "chance", field_int line "maxDamage") |> _assert_eq ("combat", 10i32, 0 - 480)
+    (field_text line "name", field_int line "chance", field_int line "maxDamage")
+    |> _assert_eq ("combat", 10i32, 0 - 480)
 
 ///> rust
 :# a_zero_spread_line_is_a_beam =
@@ -381,21 +650,101 @@
 
 ///> rust
 :# melee_maps_to_a_physical_strike =
-    offense_move "\t{ name = \"melee\", interval = 2000, chance = 100, minDamage = 0, maxDamage = -105 }," |> _assert_eq "strike Physical (hits 0 (0 - 105)) Melee"
+    offense_move "\t{ name = \"melee\", interval = 2000, chance = 100, minDamage = 0, maxDamage = -105 },"
+    |> _assert_eq "strike Physical (hits 0 (0 - 105)) Melee"
 
 ///> rust
 :# healing_maps_to_heal =
-    defense_move "\t{ name = \"combat\", chance = 15, type = COMBAT_HEALING, minDamage = 80, maxDamage = 250 }," |> _assert_eq "heal (hits 80 250)"
+    defense_move "\t{ name = \"combat\", chance = 15, type = COMBAT_HEALING, minDamage = 80, maxDamage = 250 },"
+    |> _assert_eq "heal (hits 80 250)"
 
 ///> rust
 :# an_unknown_attack_is_counted_not_dropped =
-    offense_move "\t{ name = \"outfit\", interval = 2000, chance = 10, range = 7, target = true }," |> _assert_eq "unsupported_move \"outfit\""
+    offense_move "\t{ name = \"outfit\", interval = 2000, chance = 10, range = 7, target = true },"
+    |> _assert_eq "unsupported_move \"outfit\""
 
 ///> rust
 :# names_become_constructors_and_functions =
-    (constructor_name "Ferumbras Mortal Shell", function_name "Ferumbras Mortal Shell", constructor_name "fire elemental") |> _assert_eq ("FerumbrasMortalShell", "ferumbras_mortal_shell", "FireElemental")
+    (
+        constructor_name "Ferumbras Mortal Shell",
+        function_name "Ferumbras Mortal Shell",
+        constructor_name "fire elemental"
+    )
+    |> _assert_eq ("FerumbrasMortalShell", "ferumbras_mortal_shell", "FireElemental")
 
-:= main () = console::write_line (render (files (env::get_environment_variable "TIBIA_MONSTER_FILES") { body = ""; names = ""; summary = "" }))
+///> rust
+:# a_loot_row_by_id_keeps_its_chance_and_one_item =
+    loot_entry { items = ""; shops = ;[] } "\t{ id = 3003, chance = 7950 }, -- rope"
+    |> _assert_eq "{ item = 3003; chance = units::amount_of 7950; most = 1; value = NoBuyer }"
+
+///> rust
+:# a_loot_row_by_name_takes_the_item_id_or_the_range_start =
+    := items = "<items>\n\t<item id=\"3030\" article=\"a\" name=\"small ruby\">\n\t<item fromid=\"3031\" toid=\"3032\" name=\"gold coin\">\n</items>"
+    := src = { items = items; shops = ;[] }
+    (
+        loot_entry src "\t{ name = \"Gold Coin\", chance = 65300, maxCount = 12 },",
+        item_id_of items "small ruby",
+        item_id_of items "no such thing",
+        loot_entry src "\t{ name = \"no such thing\", chance = 10 },"
+    )
+    |> _assert_eq (
+        "{ item = 3031; chance = units::amount_of 65300; most = 12; value = Coin coins::GoldCoin }",
+        3030i32,
+        0 - 1,
+        ""
+    )
+
+///> rust
+:# a_shop_price_is_the_highest_sell_and_buy_only_rows_do_not_count =
+    := shops =
+        ;[
+            "\t{ itemName = \"rope\", clientId = 3003, buy = 50 },";
+            "\t{ itemName = \"rope\", clientId = 3003, buy = 50, sell = 8 },";
+            "\t{ itemName = \"rope\", clientId = 3003, sell = 15 },";
+            "\t{ itemName = \"shovel\", clientId = 3457, sell = 99 },"
+        ]
+    := src = { items = ""; shops = shops }
+    (value_text src 3003, value_text src 3004, value_text src 3035)
+    |> _assert_eq ("ShopSell 15", "NoBuyer", "Coin coins::PlatinumCoin")
+
+///> rust
+:# each_drop_is_its_own_definition_so_the_list_holds_names_only =
+    := lines = ;[ "monster.loot = {"; "\t{ id = 3003, chance = 7950 },"; "\t{ name = \"nothing\", chance = 10 },"; "\t{ id = 3031, chance = 100, maxCount = 2 },"; "}" ]
+    loot_def lines "x" { items = ""; shops = ;[] }
+    |> _assert_eq (
+        "\n\n:= x_loot_1 () : drop = { item = 3003; chance = units::amount_of 7950; most = 1; value = NoBuyer }"
+        ++ "\n\n:= x_loot_3 () : drop = { item = 3031; chance = units::amount_of 100; most = 2; value = Coin coins::GoldCoin }"
+        ++ "\n\n:= x_loot () : array drop = ;[ x_loot_1 (); x_loot_3 () ]"
+    )
+
+///> rust
+:# a_monster_sums_its_loot_value_in_scaled_integers =
+    := lines = ;[ "monster.loot = {"; "\t{ id = 3031, chance = 50000, maxCount = 3 },"; "\t{ id = 3003, chance = 10000 },"; "\t{ id = 3457, chance = 1000 },"; "}" ]
+    := src = { items = ""; shops = ;[ "\t{ itemName = \"shovel\", clientId = 3457, sell = 99 }," ] }
+    (loot_value_def lines "x" src, loot_value_def ;[ "monster.loot = {}" ] "y" src)
+    |> _assert_eq (
+        "\n\n:= x_loot_value () : loot_value = { gold_scaled = 398000i64; unpriced_scaled = 20000i64; items_scaled = 222000i64 }",
+        "\n\n:= y_loot_value () : loot_value = { gold_scaled = 0i64; unpriced_scaled = 0i64; items_scaled = 0i64 }"
+    )
+
+///> rust
+:# an_unknown_loot_name_is_counted_not_emitted =
+    := lines = ;[ "monster.loot = {"; "\t{ id = 3003, chance = 7950 },"; "\t{ name = \"nothing\", chance = 10 },"; "}" ]
+    (loot_counts lines { items = "<items>"; shops = ;[] }, loot_counts ;[ "monster.loot = {}" ] { items = ""; shops = ;[] })
+    |> _assert_eq (" loot=2 unresolved_loot=1 no_buyer=1", " loot=0 unresolved_loot=0 no_buyer=0")
+
+:= main () =
+    := items = sm'::to_lower (file_system::read_all_text (env::get_environment_variable "TIBIA_ITEMS_XML"))
+    := shops = sm'::lines (file_system::read_all_text (env::get_environment_variable "TIBIA_SHOPS_FILE"))
+    console::write_line (
+        render (
+            files { items = items; shops = shops } (env::get_environment_variable "TIBIA_MONSTER_FILES") {
+                body = ""
+                names = ""
+                summary = ""
+            }
+        )
+    )
 
 ///> rust
 :# a_summon_keeps_chance_before_interval =

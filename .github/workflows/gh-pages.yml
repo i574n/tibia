@@ -42,7 +42,6 @@ jobs:
       - uses: erlef/setup-beam@v1.24.1
         with:
           otp-version: "29"
-          elixir-version: "1.20"
           gleam-version: "1.19.2"
           rebar3-version: "3.28.0"
 
@@ -73,8 +72,8 @@ jobs:
       - id: sim-rate
         if: ${{ !cancelled() && steps.init.outcome == 'success' && contains(matrix.os, 'ubuntu') }}
         run: |
-          pwsh scripts/predict.ps1 -Module sweep -Label ci-c -Backend c -Out "${{ runner.temp }}/sweep-c.tsv"
-          pwsh scripts/predict.ps1 -Module sweep -Label ci-rust -Backend rust -Out "${{ runner.temp }}/sweep-rust.tsv"
+          pwsh scripts/predict.ps1 -Module sweep -Label ci-c -Backend c -Out "${{ runner.temp }}/sweep-c.rows"
+          pwsh scripts/predict.ps1 -Module sweep -Label ci-rust -Backend rust -Out "${{ runner.temp }}/sweep-rust.rows"
 
       - run: pwsh scripts/publish.ps1
         if: ${{ !cancelled() && contains(matrix.os, 'ubuntu') }}
@@ -88,7 +87,7 @@ jobs:
           compiler="$bin/bin/single-flight/SpiralCompiler/Release/net11.0/SpiralCompiler.dll"
           "$bin/toolchains/dotnet/dotnet" "$compiler" --backend Rust apps/report/run_report.spi target/report/report.rs
           rustc --edition 2024 -O -A warnings -o target/report/report target/report/report.rs
-          target/report/report target/ci-metrics/*.tsv > "$out/index.html"
+          target/report/report target/ci-metrics/*.rows > "$out/index.html"
 
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
@@ -110,6 +109,11 @@ jobs:
           name: gh-pages
           path: dist
           retention-days: 30
+
+      - id: direction
+        if: always()
+        shell: pwsh
+        run: pwsh scripts/ci-direction.ps1 -Branch "${{ github.head_ref || github.ref_name }}" -Outcomes "init=${{ steps.init.outcome }},short=${{ steps.short.outcome }},long-gpu=${{ steps.long-gpu.outcome }},sim-rate=${{ steps.sim-rate.outcome }},run-report=${{ steps.run-report.outcome }}"
 
   push:
     needs: build

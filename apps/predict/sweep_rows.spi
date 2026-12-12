@@ -1,0 +1,93 @@
+///- --package .
+:# sweep_rows static =
+    :< testing
+
+:< sm'_operators
+
+:== held_out = { arm : i32; kills : i32; deaths : i32; profit : i32 }
+
+:| sweep_row =
+    | Genes : search::genome
+    | HeldOut : held_out
+    | Hunts : i32
+
+:= header () : string = "sweep_row v1"
+
+:= line_of (r : sweep_row) : string =
+    ?= r ?|
+    | Genes g => "genes\t" ++#? g::first ++# "\t" ++#? g::second ++# "\t" ++#? g::third
+    | HeldOut h => "held_out\t" ++#? h::arm ++# "\t" ++#? h::kills ++# "\t" ++#? h::deaths ++# "\t" ++#? h::profit
+    | Hunts n => "hunts\t" ++#? n
+
+:= int_of (text : string) : option i32 = convert::try_convert text
+
+:= genes_of (fields : list string) : option sweep_row =
+    ?= fields ?|
+    | a :: b :: c :: [] =>
+        ?= int_of a, int_of b, int_of c ?|
+        | Some first, Some second, Some third => Some (Genes { first = first; second = second; third = third })
+        | _ => None
+    | _ => None
+
+:= held_out_of (fields : list string) : option sweep_row =
+    ?= fields ?|
+    | a :: k :: d :: p :: [] =>
+        ?= int_of a, int_of k, int_of d, int_of p ?|
+        | Some arm, Some kills, Some deaths, Some profit =>
+            Some (HeldOut { arm = arm; kills = kills; deaths = deaths; profit = profit })
+        | _ => None
+    | _ => None
+
+:= hunts_of (fields : list string) : option sweep_row =
+    ?= fields ?|
+    | n :: [] => ?= int_of n ?| | Some v => Some (Hunts v) | None => None
+    | _ => None
+
+:= row_of (line : string) : option sweep_row =
+    ?= sm'::split_list "\t" line ?|
+    | tag :: fields =>
+        ?= tag ?|
+        | "genes" => genes_of fields
+        | "held_out" => held_out_of fields
+        | "hunts" => hunts_of fields
+        | _ => None
+    | [] => None
+
+:= refused (n : i32) (line : string) : result (list sweep_row) string =
+    Error ("sweep_row v1 line " ++#? n ++# " refused: " ++# line)
+
+:~ ^ rows_from (n : i32) (lines : list string) (acc : list sweep_row) : result (list sweep_row) string =
+    ?= lines ?|
+    | [] => Ok (listm::rev acc)
+    | "" :: rest => rows_from (n + 1) rest acc
+    | line :: rest =>
+        ?= row_of line ?|
+        | Some r => rows_from (n + 1) rest (r :: acc)
+        | None => refused n line
+
+:= rows_of (text : string) : result (list sweep_row) string =
+    ?= sm'::split_list "\n" text ?|
+    | first :: rest => ? first = header () ?> rows_from 2 rest [] |: Error ("not a sweep_row v1 file: " ++# first)
+    | [] => Error "empty sweep_row file"
+
+:= text_of (rows : list sweep_row) : string =
+    rows |> listm::fold (\ (acc : string) (r : sweep_row) => acc ++# line_of r ++# "\n") (header () ++# "\n")
+
+///> rust
+:# every_row_kind_reads_back_as_itself =
+    := rows =
+        [
+            Genes { first = 143; second = 34; third = 1 }
+            HeldOut { arm = 1; kills = 812; deaths = 0; profit = -1250 }
+            Hunts 4000
+        ]
+    rows_of (text_of rows) |> _assert_eq (Ok rows)
+
+///> rust
+:# a_file_without_the_header_is_refused =
+    rows_of "genes\t1\t2\t3\n" |> _assert_eq (Error "not a sweep_row v1 file: genes\t1\t2\t3")
+
+///> rust
+:# a_malformed_row_is_refused_with_its_line_number =
+    rows_of "sweep_row v1\ngenes\t1\t2\t3\nheld_out\t1\tmany\t0\t5\n"
+    |> _assert_eq (Error "sweep_row v1 line 3 refused: held_out\t1\tmany\t0\t5")

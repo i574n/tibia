@@ -18,7 +18,8 @@
     := l = es_paired_gold::seed_ledger t seed
     { gold = units::value_of (clear_loss l); clear = 0 - l::clear_ms }
 
-:= pair_add (a : validation_pair) (b : validation_pair) : validation_pair = { gold = a::gold + b::gold; clear = a::clear + b::clear }
+:= pair_add (a : validation_pair) (b : validation_pair) : validation_pair =
+    { gold = a::gold + b::gold; clear = a::clear + b::clear }
 
 :~ ^ pair_sum (t : tactic) (seed : u32) (last : u32) (acc : validation_pair) : validation_pair =
     ? seed > last ?> acc |: pair_sum t (seed + 1u32) last (pair_add acc (seed_pair t seed))
@@ -36,7 +37,8 @@
 := wins_lead (a : i32) (b : i32) (c : i32) (d : i32) : bool = ? a > c + band c ?> !+ |: a >= c - band c && b > d
 
 := kept (l : lead) (s : validation_pair) (p : tie_pick) : bool =
-    ? p::at < 0 ?> !+
+    ? p::at < 0
+    ?> !+
     |:
         ?= l ?|
         | LeadGold => wins_lead s::gold s::clear p::gold p::clear
@@ -81,8 +83,10 @@
 
 ///> c
 :# a_clear_gain_inside_the_band_is_kept =
-    (keeps LeadGold 1005 400, keeps LeadGold 1005 600, keeps LeadGold 1020 100, keeps LeadGold 900 900) |> _assert_eq (true, false, false, true)
+    (keeps LeadGold 1005 400, keeps LeadGold 1005 600, keeps LeadGold 1020 100, keeps LeadGold 900 900)
+    |> _assert_eq (!+, !-, !-, !+)
 
 ///> c
 :# a_gold_gain_inside_the_clear_band_is_kept =
-    (keeps LeadClear 900 502, keeps LeadClear 1100 502, keeps LeadClear 900 520, keeps LeadClear 2000 400) |> _assert_eq (true, false, false, true)
+    (keeps LeadClear 900 502, keeps LeadClear 1100 502, keeps LeadClear 900 520, keeps LeadClear 2000 400)
+    |> _assert_eq (!+, !-, !-, !+)

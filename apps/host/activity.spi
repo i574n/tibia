@@ -8,14 +8,14 @@
         own_potions : i32
         own_other : i32
         retreats : i32
-        gated_walks : i32
+        throttled_walks : i32
         allowed : option i32
         dropped : option i32
     }
 
 := foreign_potions (c : counts) : i32 = c::server_potions - c::own_potions
 
-:= own_actions (c : counts) : i32 = c::own_potions + c::own_other + c::retreats + c::gated_walks
+:= own_actions (c : counts) : i32 = c::own_potions + c::own_other + c::retreats + c::throttled_walks
 
 := foreign_actions (c : counts) : option i32 =
     ?= c::allowed, c::dropped ?|
@@ -28,7 +28,7 @@
         own_potions = 5
         own_other = 9
         retreats = 2
-        gated_walks = 1
+        throttled_walks = 1
         allowed = Some 15
         dropped = Some 2
     }

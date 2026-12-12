@@ -17,19 +17,22 @@
 := cell_html (tag : string) (cell : string) : string =
     "<" ++# tag ++# ">" ++# escaped (path_free cell) ++# "</" ++# tag ++# ">"
 
-:= row_html (tag : string) (line : string) : string =
-    := cells = line |> sm'::split "\t" |> array |> am'::map' (cell_html tag)
-    "<tr>" ++# sm'::join' "" cells ++# "</tr>"
+:= cells_html (tag : string) (cells : list string) : string =
+    "<tr>" ++# (cells |> listm::fold (\ (acc : string) (c : string) => acc ++# cell_html tag c) "") ++# "</tr>"
 
-:= kept (line : string) : option string = ? line = "" ?> None |: Some line
-
-:= rows_html (lines : array string) : string =
-    := body = lines |> am'::skip 1 |> am'::map' (row_html "td") |> sm'::join' "\n"
-    row_html "th" (am'::head lines) ++# "\n" ++# body
+:= body_html (rows : list (list string)) : string =
+    rows |> listm::fold (\ (acc : string) (cells : list string) => acc ++# "\n" ++# cells_html "td" cells) ""
 
 := table_html (name : string) (text : string) : string =
-    := lines = text |> sm'::split "\n" |> array |> am'::choose kept
-    "<table><caption>" ++# escaped (base_name name) ++# "</caption>\n" ++# rows_html lines ++# "\n</table>"
+    ?= metric_rows::table_of text ?|
+    | Ok t =>
+        "<table><caption>"
+        ++# escaped (base_name name)
+        ++# "</caption>\n"
+        ++# cells_html "th" (metric_rows::titles t)
+        ++# body_html (metric_rows::body t)
+        ++# "\n</table>"
+    | Error e => "<p>" ++# escaped (base_name name) ++# ": " ++# escaped e ++# "</p>"
 
 := page_head () : string = "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>run report</title></head><body>"
 
@@ -43,22 +46,28 @@
 ///> rust
 :# absolute_paths_keep_only_their_file_name =
     (
-        run_report::path_free "C:\\home\\git\\tibia\\target\\spiral-wgsl.exe",
-        run_report::path_free "/root/x/y.tsv",
-        run_report::path_free "dxc"
+        path_free "C:\\home\\git\\tibia\\target\\spiral-wgsl.exe",
+        path_free "/root/x/y.tsv",
+        path_free "dxc"
     )
     |> _assert_eq ("spiral-wgsl.exe", "y.tsv", "dxc")
 
 ///> rust
-:# a_tsv_renders_one_header_row_and_one_body_row_per_line =
-    run_report::table_html "/ci/f.tsv" "a\tb\nc\td\n"
-    |> _assert_eq
-        "<table><caption>f.tsv</caption>\n<tr><th>a</th><th>b</th></tr>\n<tr><td>c</td><td>d</td></tr>\n</table>"
+:# a_typed_file_renders_its_titles_and_one_row_per_record =
+    table_html "/ci/f.rows" "file_row v1\na\t1.5\t0\n"
+    |> _assert_eq (
+        "<table><caption>f.rows</caption>\n<tr><th>file</th><th>seconds</th><th>exit_code</th></tr>\n"
+        ^^ "<tr><td>a</td><td>1.5</td><td>0</td></tr>\n</table>"
+    )
+
+///> rust
+:# a_file_of_another_shape_renders_its_refusal_not_a_table =
+    table_html "/ci/f.tsv" "a\tb\nc\td\n" |> _assert_eq "<p>f.tsv: not a metric_rows v1 file: a\tb</p>"
 
 ///> rust
 :# markup_in_a_cell_is_escaped =
-    run_report::cell_html "td" "a<b & c>d" |> _assert_eq "<td>a&lt;b &amp; c&gt;d</td>"
+    cell_html "td" "a<b & c>d" |> _assert_eq "<td>a&lt;b &amp; c&gt;d</td>"
 
 ///> rust
 :# a_quote_in_a_cell_is_escaped_by_the_lib =
-    run_report::cell_html "td" "say \"hi\"" |> _assert_eq "<td>say &quot;hi&quot;</td>"
+    cell_html "td" "say \"hi\"" |> _assert_eq "<td>say &quot;hi&quot;</td>"

@@ -16,12 +16,12 @@ $Exclude = @($Exclude | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 . ../deps/spiral/lib/spiral/lib.ps1
 $spiral = Ensure-SpiralCompiler | Select-Object -Last 1
 $packageDir = $env:SPIRAL_COMPILER_PACKAGE_DIR ? $env:SPIRAL_COMPILER_PACKAGE_DIR : (& { . (Join-Path $spiral.Bundle '../scripts/env.ps1'); Get-SpiralPackageDir })
-if (!$packageDir -or !(Test-Path (Join-Path $packageDir 'core'))) { throw "build.ps1 / core package: '$packageDir' has no core; the formatter and checks would run without |core-, so the gate stops (clone deps/The-Spiral-Language)" }
+if (!$packageDir -or !(Test-Path (Join-Path $packageDir 'core'))) { throw "build.ps1 / core package: '$packageDir' has no core; the formatter and checks would run without |core-, so the check stops (clone deps/The-Spiral-Language)" }
 Write-Output "build.ps1 / core package / $packageDir"
 $absolute = @(git -C .. ls-files results | Where-Object { (Get-Content (Join-Path .. $_) -Raw) -match '[A-Za-z]:(/|\\\\)|/home/|/Users/' })
 if ($absolute) { $absolute | ForEach-Object { Write-Output "build.ps1 / paths / absolute or home path in tracked result: $_" }; throw "build.ps1 / paths: tracked results must name logs relative to the log root" }
 Write-Output "build.ps1 / paths / tracked results hold no absolute paths"
-$layout = @(& $spiral.Dotnet $spiral.Compiler format ../src ../apps/arena ../apps/map ../apps/host ../apps/offscreen ../apps/canary ../apps/predict ../apps/suite ../apps/report --check 2>&1)
+$layout = @(& $spiral.Dotnet $spiral.Compiler format ../lib ../apps/arena ../apps/map ../apps/host ../apps/offscreen ../apps/canary ../apps/predict ../apps/suite ../apps/report --check 2>&1)
 if ($LASTEXITCODE -ne 0) {
     $layout | Select-Object -Last 10 | ForEach-Object { Write-Output "build.ps1 / layout / $_" }
     foreach ($file in @($layout | Select-String '^would change: (.+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value })) {
@@ -30,32 +30,23 @@ if ($LASTEXITCODE -ne 0) {
         $line = @(0..($before.Count - 1) | Where-Object { $_ -ge $after.Count -or $before[$_] -cne $after[$_] } | Select-Object -First 1)[0]
         if ($null -ne $line) { Write-Output "build.ps1 / layout / ${file}:$($line + 1): $($before[$line].Substring(0, [math]::Min(100, $before[$line].Length)))" }
     }
-    throw "build.ps1 / layout: run SpiralCompiler format on src, apps/arena, apps/map, apps/host, apps/offscreen, apps/canary, apps/predict, apps/suite and apps/report"
+    throw "build.ps1 / layout: run SpiralCompiler format on lib, apps/arena, apps/map, apps/host, apps/offscreen, apps/canary, apps/predict, apps/suite and apps/report"
 }
 Write-Output "build.ps1 / layout / formatter check clean"
 
-foreach ($tool in 'erlang', 'elixir') {
-    $bin = Join-Path $HOME "scoop/apps/$tool/current/bin"
-    if (Test-Path $bin) { $env:PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH" }
-}
-$checked = @((Resolve-Path ../src).Path, (Resolve-Path ../apps).Path)
-$cellsRoot = (Resolve-Path ($env:SPIRAL_CELLS_ROOT ? $env:SPIRAL_CELLS_ROOT : '../deps/spiral/apps/cells')).Path
+$checked = @((Resolve-Path ../lib).Path, (Resolve-Path ../apps).Path)
+$cellsRoot = (Resolve-Path ($env:SPIRAL_CELLS_ROOT ? $env:SPIRAL_CELLS_ROOT : ((Test-Path '../../rig/apps/cells') ? '../../rig/apps/cells' : '../deps/spiral/apps/cells'))).Path
 Push-Location $cellsRoot
-if (-not (Test-Path 'deps/kino/mix.exs')) {
-    foreach ($task in 'local.hex', 'local.rebar', 'deps.get') {
-        $taskArgs = $task -like 'local.*' ? @('--force', '--if-missing') : @()
-        mix $task @taskArgs
-        if ($LASTEXITCODE -ne 0) { Pop-Location; throw "build.ps1 / cells / mix $task failed (exit code $LASTEXITCODE)" }
-    }
-}
-if ($IsWindows) {
-    . ./spi/erl_memory_limit.ps1
-    $erlMemoryLimit = Start-ErlMemoryLimit
-}
 $cellBudgetBuilt = Join-Path $cellsRoot "budget/target/release/$($IsWindows ? 'cell-budget.exe' : 'cell-budget')"
 $cellBudget = @($env:CELL_BUDGET_BIN, $cellBudgetBuilt) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+$cellBudgetCrate = Test-Path -LiteralPath (Join-Path $cellsRoot 'budget/Cargo.toml')
 try {
-    if (-not $cellBudget) {
+    if (-not $cellBudget -and -not $cellBudgetCrate) {
+        Write-Output "build.ps1 / cell budget / via $(Join-Path $cellsRoot 'cells.ps1') budget"
+        $budget = @(& pwsh -NoProfile -File (Join-Path $cellsRoot 'cells.ps1') budget --check @checked 2>&1 | ForEach-Object { "$_" })
+        $budgetExit = $LASTEXITCODE
+    }
+    elseif (-not $cellBudget) {
         Write-Output "build.ps1 / cell budget / building cell-budget (cargo build --release in $(Join-Path $cellsRoot 'budget'))"
         Push-Location (Join-Path $cellsRoot 'budget')
         try { cargo build --release 2>&1 | Select-Object -Last 3 | ForEach-Object { "build.ps1 / cell budget / $_" }; $cargoExit = $LASTEXITCODE }
@@ -65,12 +56,13 @@ try {
         }
         $cellBudget = $cellBudgetBuilt
     }
-    Write-Output "build.ps1 / cell budget / via $cellBudget"
-    $budget = @(& $cellBudget --check @checked 2>&1 | ForEach-Object { "$_" })
-    $budgetExit = $LASTEXITCODE
+    if ($cellBudget) {
+        Write-Output "build.ps1 / cell budget / via $cellBudget"
+        $budget = @(& $cellBudget --check @checked 2>&1 | ForEach-Object { "$_" })
+        $budgetExit = $LASTEXITCODE
+    }
 }
 finally {
-    if ($erlMemoryLimit) { $erlMemoryLimit.Stop() }
     Pop-Location
 }
 $over = @($budget | Where-Object { $_ -match ': over_budget:' } | Select-Object -Unique)
@@ -81,7 +73,7 @@ if ($ChecksOnly) { return }
 
 & ../apps/arena/build.ps1
 
-$runNotebook = (Resolve-Path (Join-Path $cellsRoot 'spi/run_notebook.ps1')).Path
+$runGrimoire = (Resolve-Path (@('', 'spi/' | ForEach-Object { Join-Path $cellsRoot "${_}run_grimoire.ps1" } | Where-Object { Test-Path $_ } | Select-Object -First 1 -OutVariable cellsRunner)[0])).Path
 $wgslRun = @($env:SPIRAL_WGSL_RUN, "../target/wgsl-run/release/spiral-wgsl$(_exe)") |
     Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if ($wgslRun) { $env:SPIRAL_WGSL_RUN = (Resolve-Path $wgslRun).Path }
@@ -91,17 +83,18 @@ Write-Output "build.ps1 / wgsl runner: $($env:SPIRAL_WGSL_RUN ?? 'none') / dx12 
 
 $metrics = (New-Item -ItemType Directory -Force "../target/ci-metrics").FullName
 $machine = if ($IsWindows) {
-    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-    [pscustomobject]@{ Cpu = $cpu.Name.Trim(); Memory = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $cpuName = Get-ItemPropertyValue -Path 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -Name ProcessorNameString
+    [pscustomobject]@{ Cpu = $cpuName.Trim(); Memory = [GC]::GetGCMemoryInfo().TotalAvailableMemoryBytes }
 } else {
     [pscustomobject]@{ Cpu = ((Get-Content /proc/cpuinfo | Select-String '^model name\s*:\s*(.*)' | Select-Object -First 1).Matches[0].Groups[1].Value); Memory = [long]((Get-Content /proc/meminfo | Select-String '^MemTotal:\s*(\d+)').Matches[0].Groups[1].Value) * 1024 }
 }
 $platform = "$([Runtime.InteropServices.RuntimeInformation]::OSDescription)".Trim()
-"platform`tcpu`tlogical_cores`tmemory_gib`twgsl_runner`tdx12_compiler`tadapter_request`n$platform`t$($machine.Cpu)`t$([Environment]::ProcessorCount)`t$([math]::Round($machine.Memory / 1GB, 1))`t$($env:SPIRAL_WGSL_RUN ?? '')`t$($env:WGPU_DX12_COMPILER ?? '')`t$($env:WGPU_ADAPTER_NAME ?? '')" |
-    Set-Content (Join-Path $metrics 'machine.tsv')
+"machine_row v1`n$platform`t$($machine.Cpu)`t$([Environment]::ProcessorCount)`t$([math]::Round($machine.Memory / 1GB, 1))`t$($env:SPIRAL_WGSL_RUN ?? '')`t$($env:WGPU_DX12_COMPILER ?? '')`t$($env:WGPU_ADAPTER_NAME ?? '')" |
+    Set-Content (Join-Path $metrics 'machine.rows')
 Write-Output "build.ps1 / machine / $platform / $($machine.Cpu) / $([Environment]::ProcessorCount) logical cores / $([math]::Round($machine.Memory / 1GB, 1)) GiB"
 function Get-Load {
-    $free = if ($IsWindows) { (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB } else { [long]((Get-Content /proc/meminfo | Select-String '^MemAvailable:\s*(\d+)').Matches[0].Groups[1].Value) * 1KB }
+    $free = if ($IsWindows) { [long][Microsoft.VisualBasic.Devices.ComputerInfo]::new().AvailablePhysicalMemory } else { [long]((Get-Content /proc/meminfo | Select-String '^MemAvailable:\s*(\d+)').Matches[0].Groups[1].Value) * 1KB }
     $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5 | ForEach-Object { "$($_.ProcessName) $([math]::Round($_.WorkingSet64 / 1MB)) MB" }
     "free $([math]::Round($free / 1GB, 1)) GiB / $($top -join ', ')"
 }
@@ -110,7 +103,7 @@ $testRows = [Collections.Generic.List[object]]::new()
 $wgslRows = [Collections.Generic.List[object]]::new()
 
 $notebooks = (New-Item -ItemType Directory -Force "../notebooks").FullName
-$sources = Get-ChildItem ../src, ../apps/arena, ../apps/host, ../apps/offscreen, ../apps/map, ../apps/predict, ../apps/canary, ../apps/suite, ../apps/report, ../apps/curricula, ../results -File -Filter "*.spi" |
+$sources = Get-ChildItem ../lib, ../apps/arena, ../apps/host, ../apps/offscreen, ../apps/map, ../apps/predict, ../apps/canary, ../apps/suite, ../apps/report, ../apps/curricula, ../results -File -Filter "*.spi" |
     Where-Object { !$Files -or $_.BaseName -in $Files } |
     Where-Object { Select-String -Path $_.FullName -Pattern '^(test|:#) ' -Quiet } |
     Where-Object { $_.BaseName -notin $Exclude } |
@@ -129,15 +122,18 @@ foreach ($source in $sources) {
     $output = Join-Path $metrics "$name.out"
     $cellsMetrics = Join-Path $metrics "cells-$name"
     Remove-Item $cellsMetrics -Recurse -Force -ErrorAction Ignore
-    $notebookRun = Start-Process pwsh -ArgumentList (@('-NoProfile', '-NonInteractive', '-File', $runNotebook, '--path', $source.FullName, '--output-path', $notebook, '--no-spi', '--metrics', $cellsMetrics) | ForEach-Object { "`"$_`"" }) `
+    $grimoireRun = Start-Process pwsh -ArgumentList (@('-NoProfile', '-NonInteractive', '-File', $runGrimoire, '--path', $source.FullName, '--output-path', $notebook, '--no-spi', '--metrics', $cellsMetrics) | ForEach-Object { "`"$_`"" }) `
         -NoNewWindow -PassThru -RedirectStandardOutput $output -RedirectStandardError "$output.err"
-    $null = $notebookRun.Handle
-    while (!$notebookRun.WaitForExit(60000)) { Write-Output "build.ps1 / $name / running $([int]$clock.Elapsed.TotalSeconds) s / $(Get-Load)" }
-    $exitCode = $notebookRun.ExitCode
+    $null = $grimoireRun.Handle
+    while (!$grimoireRun.WaitForExit(60000)) { Write-Output "build.ps1 / $name / running $([int]$clock.Elapsed.TotalSeconds) s / $(Get-Load)" }
+    $exitCode = $grimoireRun.ExitCode
     $lines = @(Get-Content $output, "$output.err" -ErrorAction Ignore)
     Write-Output "build.ps1 / $name / done in $([int]$clock.Elapsed.TotalSeconds) s / $(Get-Load)"
     $fileRows.Add([pscustomobject]@{ File = $name; Seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1); ExitCode = $exitCode })
-    foreach ($row in @(Import-Csv (Join-Path $cellsMetrics 'tests.tsv') -Delimiter "`t" -ErrorAction Ignore)) {
+    $testTable = Join-Path $cellsMetrics 'tests.tsv'
+    $testLines = @(if (Test-Path -LiteralPath $testTable) { Get-Content -LiteralPath $testTable })
+    if ($testLines.Count -and $testLines[0] -eq 'test_row v1') { $testLines = @($testLines | Select-Object -Skip 1) }
+    foreach ($row in @($testLines | ConvertFrom-Csv -Delimiter "`t")) {
         $testRows.Add([pscustomobject]@{ File = $name; Test = $row.Test; Target = $row.Target; Status = $row.Status; Ms = [int]$row.Ms; Memo = $row.Memo })
     }
     foreach ($line in @(Get-Content $env:SPIRAL_WGSL_TIMING_LOG -ErrorAction Ignore)) {
@@ -171,9 +167,9 @@ foreach ($source in $sources) {
     }
 }
 
-$fileRows | ConvertTo-Csv -Delimiter "`t" -UseQuotes Never | Set-Content (Join-Path $metrics "files$labelSuffix.tsv")
-$testRows | ConvertTo-Csv -Delimiter "`t" -UseQuotes Never | Set-Content (Join-Path $metrics "tests$labelSuffix.tsv")
-$wgslRows | ConvertTo-Csv -Delimiter "`t" -UseQuotes Never | Set-Content (Join-Path $metrics "wgsl$labelSuffix.tsv")
+@('file_row v1') + @($fileRows | ForEach-Object { "$($_.File)`t$($_.Seconds)`t$($_.ExitCode)" }) | Set-Content (Join-Path $metrics "files$labelSuffix.rows")
+@('test_row v1') + @($testRows | ForEach-Object { "$($_.File)`t$($_.Test)`t$($_.Target)`t$($_.Status)`t$($_.Ms)`t$($_.Memo)" }) | Set-Content (Join-Path $metrics "tests$labelSuffix.rows")
+@('wgsl_row v1') + @($wgslRows | ForEach-Object { "$($_.File)`t$($_.Shader)`t$($_.Bytes)`t$($_.CompileMs)`t$($_.RunMs)`t$($_.Adapter)" }) | Set-Content (Join-Path $metrics "wgsl$labelSuffix.rows")
 $budgetKinds = @([regex]::Matches("$($budget | Where-Object { $_ -match '^cell-budget report:' } | Select-Object -Last 1)", '(\w+) (\d+)(?=[,)])') | ForEach-Object { "tibia_cell_budget_findings{kind=`"$($_.Groups[1].Value)`"} $($_.Groups[2].Value)" })
 $prom = @('# TYPE tibia_cell_budget_findings gauge') + $budgetKinds +
     '# TYPE tibia_file_seconds gauge' + @($fileRows | ForEach-Object { "tibia_file_seconds{file=`"$($_.File)`"} $($_.Seconds)" }) +

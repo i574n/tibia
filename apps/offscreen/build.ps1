@@ -9,9 +9,9 @@ $spiral = (Resolve-Path (Join-Path $repo 'deps/spiral')).Path
 $out = (New-Item -ItemType Directory -Force (Join-Path $repo 'target/offscreen')).FullName
 $env:SPIRAL_COMPILER_PACKAGE_DIR = Join-Path $spiral 'deps/The-Spiral-Language/VS Code Plugin'
 $env:SPIRAL_WORKSPACE_ROOT = Join-Path $spiral 'apps/compiler'
-$dotnet = Join-Path $env:LOCALAPPDATA "spiral-bin/toolchains/dotnet/dotnet$(if ($IsWindows) { '.exe' })"
-$compiler = Join-Path $env:LOCALAPPDATA 'spiral-bin/bin/single-flight/SpiralCompiler/Release/net11.0/SpiralCompiler.dll'
-& $dotnet $compiler --backend Rust (Join-Path $ScriptDir 'offscreen.spi') (Join-Path $out 'offscreen.rs')
+. (Join-Path $spiral 'apps/compiler/scripts/env.ps1')
+$spiralc = Get-SpiralCompilerCommand
+& $spiralc.Program @($spiralc.Arguments) --backend Rust (Join-Path $ScriptDir 'offscreen.spi') (Join-Path $out 'offscreen.rs')
 if ($LASTEXITCODE -ne 0) { throw "offscreen / spiral compile failed ($LASTEXITCODE)" }
 $exe = Join-Path $out 'offscreen.exe'
 Push-Location $repo

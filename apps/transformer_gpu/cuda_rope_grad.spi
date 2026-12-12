@@ -1,0 +1,70 @@
+///- --package .
+:# cuda_rope_grad static =
+    :< sm'_operators
+
+:< sm'_operators
+
+:< cuda_common
+
+:~ cell (s : floats) (i : u32) : f32 = $'!s[!i]' : f32
+
+:~ pair_lane (dv : floats) (width : u32) (hs : u32) (rows : u32) : () =
+    := k = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    := half = width / 2u32
+    ? k < rows * half ?>
+        := t, i = k / half, 2u32 * (k % half)
+        := base = t * width + i
+        := a = $'-1.0f * ((float)!t * (1.0f / powf(10000.0f, (float)(!i % !hs) / (float)!hs)))' : f32
+        := c = $'cosf(!a)' : f32
+        := s = $'sinf(!a)' : f32
+        := v0, v1 = cell dv base, cell dv (base + 1u32)
+        put dv base (v0 * c - v1 * s)
+        put dv (base + 1u32) (v0 * s + v1 * c)
+
+:= config_for (lanes : u32) : launch_config =
+    := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
+    $'!config.gridDim = (!lanes + 63) / 64' : ()
+    $'!config.blockDim = 64' : ()
+    config
+
+:= launch_check (err : launch_error) : () =
+    $'if (!err) { printf("cuda_rope_grad launch %s", cudaGetErrorString(!err)); putchar(10); exit(7); }' : ()
+
+:~ launch_pairs (dv : floats) (width : u32) (hs : u32) (rows : u32) : () =
+    := dvv = ~~> CudaDevice pair_lane dv width hs rows
+    := cfg = config_for (rows * (width / 2u32))
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dvv)' : launch_error)
+
+:~ ^ fill_from (p : floats) (q : floats) (count : u32) (salt : u32) (i : u32) : () =
+    ? i < count ?>
+        put p i (wave_value i salt)
+        put q i (wave_value i salt)
+        fill_from p q count salt (i + 1u32)
+
+:~ twin (tv : floats) (width : u32) (hs : u32) (rows : u32) : () =
+    $'for (unsigned t = 0; t < !rows; t++) for (unsigned i = 0; i + 1 < !width; i += 2) { \
+        float a = -1.0f * ((float)t * (1.0f / powf(10000.0f, (float)(i % !hs) / (float)!hs))); \
+        float c = cosf(a), s = sinf(a); float x0 = !tv[t * !width + i], x1 = !tv[t * !width + i + 1]; \
+        !tv[t * !width + i] = x0 * c - x1 * s; !tv[t * !width + i + 1] = x0 * s + x1 * c; }' : ()
+
+:~ check_shape (rows : u32) (width : u32) (hs : u32) : f32 =
+    := dv, tv = managed (rows * width), managed (rows * width)
+    fill_from dv tv (rows * width) 11u32 0u32
+    launch_pairs dv width hs rows
+    $'if (cudaDeviceSynchronize()) exit(8)' : ()
+    twin tv width hs rows
+    := worst = worst_from dv tv (rows * width) 0u32 0.0f32
+    $'printf("rows %u width %u hs %u worst_rel %.3e", !rows, !width, !hs, (double)!worst); putchar(10)' : ()
+    worst
+
+:~ run_checks () : () =
+    := a, b, c = check_shape 1u32 288u32 48u32, check_shape 16u32 288u32 48u32, check_shape 256u32 288u32 48u32
+    := e, f, g = check_shape 64u32 768u32 64u32, check_shape 32u32 2048u32 128u32, check_shape 256u32 64u32 8u32
+    := worst = $'fmaxf(fmaxf(fmaxf(!a, !b), fmaxf(!c, !e)), fmaxf(!f, !g))' : f32
+    $'printf("CUDA-ROPE-GRAD worst_rel %.3e %s", (double)!worst, !worst <= 1e-5f ? "PASS" : "FAIL"); putchar(10)' : ()
+    $'if (!worst > 1e-5f) exit(9)' : ()
+
+:= main () : i32 =
+    := vars = ~~> CudaHost run_checks ()
+    $'kernel(#vars)' : ()
+    0i32

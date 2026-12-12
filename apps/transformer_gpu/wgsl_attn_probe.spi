@@ -1,6 +1,8 @@
 :# wgsl_attn_probe static =
     :< testing
 
+:< wgsl_common
+
 := declare () : () =
     global "@group(0) @binding(3) var<storage, read> spiral_input: array<u32>;"
 
@@ -17,8 +19,6 @@
         | _ => \ () => failwith "wgsl_attn_probe.lane / exists only on Wgsl"
 
 := float_word (i : u32) : f32 = convert::f32_of_bits (word i)
-
-:= fused (a : f32) (b : f32) (c : f32) : f32 = $'fma(!a, !b, !c)' : f32
 
 := dim () : u32 = word 0u32
 
@@ -94,12 +94,6 @@
     := width = conv (hs ()) : f32
     score_dot t 0u32 0f32 / $'sqrt(!width)' : f32
 
-:= softmax_pair (s0 : f32) (s1 : f32) : f32 * f32 =
-    := mx = ? s0 > s1 ?> s0 |: s1
-    := e0 = $'exp(!s0 - !mx)' : f32
-    := e1 = $'exp(!s1 - !mx)' : f32
-    e0, e1
-
 :~ att_of (t : u32) : f32 =
     := e0, e1 = softmax_pair (score 0u32) (score 1u32)
     := total = (0f32 + e0) + e1
@@ -108,8 +102,6 @@
 :~ out_of (i : u32) : f32 =
     := s0 = fused (att_of 0u32) (proj (wv_base ()) 0u32 i) 0f32
     fused (att_of 1u32) (proj (wv_base ()) 1u32 i) s0
-
-:= bits (v : f32) : i32 = conv (convert::bits_of_f32 v)
 
 := late_bits (l : u32) (d : u32) (kv : u32) : i32 =
     ? l < d + kv + 2u32 + hs () ?> bits (out_of (l - d - kv - 2u32)) |: 0i32

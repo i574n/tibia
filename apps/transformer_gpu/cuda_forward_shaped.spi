@@ -4,9 +4,7 @@
 
 :< sm'_operators
 
-:== words = $'unsigned int *'
-
-:== floats = $'float *'
+:< cuda_common
 
 :! weights shape = words
 
@@ -44,19 +42,11 @@
 
 :~ cell (s : floats) (i : u32) : f32 = $'!s[!i]' : f32
 
-:~ put (s : floats) (i : u32) (v : f32) : () = $'!s[!i] = !v' : ()
-
-
-
-
-
 :~ ^ hs_of (w : weights _) : u32 = dim_of w / heads_of w
 
 :~ ^ kv_dim_of (w : weights _) : u32 = dim_of w * kv_heads_of w / heads_of w
 
 :~ ^ kv_mul_of (w : weights _) : u32 = heads_of w / kv_heads_of w
-
-
 
 :~ ^ rms_base (w : weights _) : u32 = 7u32 + vocab_of w * dim_of w
 
@@ -166,9 +156,6 @@
         := a, b = dot_ab w s b0 r n src j
         dot_warp w s b0 r n src (j + 32u32) ($'fmaf(!a, !b, !y)' : f32)
 
-:~ warp_sum (v : f32) : f32 = $'[&]{ float x = !v; for (int o = 16; o > 0; o >>= 1) x += \
-    __shfl_down_sync(0xffffffffu, x, o); return x; }()' : f32
-
 :~ ^ warp_add (w : weights _) (s : floats) (b0 : u32) (n : u32) (x : u32) (i : u32) : () =
     := row = i / 32u32
     := k = i % 32u32
@@ -180,10 +167,6 @@
     : f32
     =
     warp_sum (dot_warp w s (base + layer * dim * hidden) row dim (xb_at w) k 0f32)
-
-:= silu_of (h1 : f32) : f32 =
-    := gate = $'__fadd_rn(1.0f, expf(-!h1))' : f32
-    h1 * (1f32 / gate)
 
 := hb_warp_put (w : weights _) (s : floats) (row : u32) (k : u32) (silu : f32) (h3 : f32) : () =
     ? k = 0u32 ?> put s (hb_at w + row) (silu * h3) |: ()
@@ -246,8 +229,6 @@
     := qv = cell s (q_at w + head * hs + j)
     := kv = cell s (kc_at w + cache_row w layer t + head / kv_mul_of w * hs + j)
     qv, kv
-
-:= score_end (acc : f32) (hs : u32) : f32 = $'!acc / sqrtf((float)!hs)' : f32
 
 :~ ^ score (w : weights _) (s : floats) (ly : u32) (h : u32) (t : u32) (j : u32) (y : f32) : f32 =
     := z = hs_of w
@@ -386,11 +367,6 @@
     := lane = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
     ? lane < n ?> stage_lane w s stage layer pos lane
 
-
-:== launch_config = $'cudaLaunchConfig_t'
-
-:== launch_error = $'cudaError_t'
-
 := config_for (n : u32) : launch_config =
     := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
     $'!config.gridDim = (!n + 63) / 64' : ()
@@ -468,30 +444,10 @@
     ?> pos_loop s w 0u32 steps 1u32
     |: $'printf("model header does not fit its shape"); putchar(10); exit(10)' : ()
 
-:== file_size = $'long'
-
-:= open_weights () : () = $'FILE * f = fopen(getenv("MATVEC_BIN"), "rb"); if (f == NULL) exit(4); \
-    fseek(f, 0, SEEK_END)' : ()
-
 := read_weights (w : words) (nbytes : file_size) : () =
     open_weights ()
     $'long n = ftell(f); fseek(f, 0, SEEK_SET); if (cudaMallocManaged(&!w, n)) exit(5)' : ()
     $'if (fread(!w, 1, n, f) < (size_t)n) exit(6); fclose(f); !nbytes = n' : ()
-
-:= cells_of (w : words) : u32 = $'3 * !w[0] + !w[1] + !w[5] + 2 * !w[2] * !w[6] * (!w[0] * !w[4] / !w[3])' : u32
-
-:= scratch_cells (w : words) (cells : u32) : u32 =
-    $'!cells + !w[6] + !w[5] + !w[3] * !w[6] + 2 * (!w[5] / 180 + 1)' : u32
-
-:= alloc_scratch (w : words) (cells : u32) : floats =
-    := s = $'float * \v = nullptr' : floats
-    := total = scratch_cells w cells
-    $'if (cudaMallocManaged(&!s, !total * sizeof(float))) exit(3); memset(!s, 0, !total * sizeof(float))' : ()
-    s
-
-:= prefetch (w : words) (s : floats) (nbytes : file_size) (cells : u32) : () =
-    $'{ int dev = 0; cudaGetDevice(&dev); cudaMemPrefetchAsync(!w, !nbytes, dev, 0); \
-        cudaMemPrefetchAsync(!s, !cells * sizeof(float), dev, 0); cudaDeviceSynchronize(); }' : ()
 
 := load_all (w : words) (nbytes : file_size) : u32 * floats =
     read_weights w nbytes
@@ -536,8 +492,6 @@
     instantiate g ge
     ge
 
-:== cuda_event = $'cudaEvent_t'
-
 := elapsed_ms (ev0 : cuda_event) (ev1 : cuda_event) : f32 =
     $'[&]{ float ms = 0; cudaEventRecord(!ev1, spiral_stream); cudaEventSynchronize(!ev1); \
         cudaEventElapsedTime(&ms, !ev0, !ev1); return ms; }()' : f32
@@ -545,23 +499,6 @@
 := report_time (ev0 : cuda_event) (ev1 : cuda_event) (steps : u32) : () =
     := ms = elapsed_ms ev0 ev1
     $'printf("decode_ms %.3f tokens %u tok_per_s %.2f", !ms, !steps, !steps * 1000.0f / !ms); putchar(10)' : ()
-
-:= sync_or_exit () : () =
-    $'{ cudaError_t e = cudaDeviceSynchronize(); if (e) { printf("cuda_forward sync %s", cudaGetErrorString(e)); \
-        putchar(10); exit(8); } }' : ()
-
-:= dump_saved (w : words) (s : floats) (cells : u32) : () =
-    $'{ unsigned int saved = !cells + !w[6]; for (unsigned int i = 0; i < !w[5]; i++) { int b; \
-        memcpy(&b, &!s[saved + i], 4); printf("lane %u: %d", i, b); putchar(10); } }' : ()
-
-:= dump_tokens (s : floats) (cells : u32) (steps : u32) : () =
-    $'{ unsigned int toks = !cells; for (unsigned int p = 0; p < !steps; p++) { \
-        printf("tok %u %u", p, (unsigned int)!s[toks + p]); putchar(10); } }' : ()
-
-:= report_all (w : words) (s : floats) (cells : u32) (steps : u32) : () =
-    sync_or_exit ()
-    dump_saved w s cells
-    dump_tokens s cells steps
 
 := events () : cuda_event * cuda_event =
     := a = $'cudaEvent_t \v' : cuda_event

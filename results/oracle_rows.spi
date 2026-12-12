@@ -1,0 +1,48 @@
+///- --package .
+:# oracle_rows static =
+    :< testing
+
+:| oracle_kind =
+    | KindQ
+    | KindK
+    | KindAtt
+    | KindOut
+    | KindAttn
+    | KindHb
+    | KindX1
+    | KindX2
+    | KindLogit0
+
+:== oracle_value = { kind : oracle_kind; index : i32; bits : u32 }
+
+:== oracle_token = { step : i32; token : i32 }
+
+:| oracle_row =
+    | Value : oracle_value
+    | Token : oracle_token
+
+:== oracle_table = { about : string; rows : array oracle_row }
+
+:= value_one (r : oracle_row) : i32 =
+    ?= r ?|
+    | Value _ => 1i32
+    | Token _ => 0i32
+
+:~ ^ values_from (rows : array oracle_row) (i : i32) (acc : i32) : i32 =
+    ? i >= length rows ?> acc |: values_from rows (i + 1i32) (acc + value_one (index rows i))
+
+:= value_count (t : oracle_table) : i32 = values_from t::rows 0i32 0i32
+
+///> c
+:# a_table_counts_its_values_apart_from_its_tokens =
+    := t =
+        {
+            about = "fixture"
+            rows =
+                ;[
+                    Value { kind = KindQ; index = 0i32; bits = 3207971429u32 }
+                    Value { kind = KindLogit0; index = 1i32; bits = 1065353216u32 }
+                    Token { step = 0i32; token = 403i32 }
+                ]
+        }
+    (value_count t, length t::rows) |> _assert_eq (2i32, 3i32)

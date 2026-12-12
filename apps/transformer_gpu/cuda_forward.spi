@@ -4,17 +4,13 @@
 
 :< sm'_operators
 
-:== words = $'unsigned int *'
-
-:== floats = $'float *'
+:< cuda_common
 
 :~ word (w : words) (i : u32) : u32 = $'!w[!i]' : u32
 
 :~ weight (w : words) (i : u32) : f32 = $'__uint_as_float(!w[!i])' : f32
 
 :~ cell (s : floats) (i : u32) : f32 = $'!s[!i]' : f32
-
-:~ put (s : floats) (i : u32) (v : f32) : () = $'!s[!i] = !v' : ()
 
 :~ dim_of (w : words) : u32 = word w 0u32
 
@@ -146,8 +142,6 @@
     := kv = cell s (kc_at w + cache_row w layer t + head / kv_mul_of w * hs + j)
     qv, kv
 
-:= score_end (acc : f32) (hs : u32) : f32 = $'!acc / sqrtf((float)!hs)' : f32
-
 :~ score (w : words) (s : floats) (layer : u32) (h : u32) (t : u32) (j : u32) (y : f32) : f32 =
     := hs = hs_of w
     ? j = hs ?> score_end y hs |:
@@ -210,10 +204,6 @@
     := h3 = up_dot w s (w3_base w) layer i dim hidden
     h1, h3
 
-:= silu_of (h1 : f32) : f32 =
-    := gate = $'__fadd_rn(1.0f, expf(-!h1))' : f32
-    h1 * (1f32 / gate)
-
 :~ ffn_lane (w : words) (s : floats) (layer : u32) (i : u32) : () =
     := dim = dim_of w
     := hidden = hidden_of w
@@ -266,19 +256,11 @@
     := lane = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
     ? lane < n ?> stage_lane w s stage layer pos lane
 
-:== launch_config = $'cudaLaunchConfig_t'
-
 := config_for (n : u32) : launch_config =
     := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
     $'!config.gridDim = (!n + 63) / 64' : ()
     $'!config.blockDim = 64' : ()
     config
-
-:= sync_or_exit () : () =
-    $'{ cudaError_t e = cudaDeviceSynchronize(); if (e) { printf("cuda_forward sync %s", cudaGetErrorString(e)); \
-        putchar(10); exit(8); } }' : ()
-
-:== launch_error = $'cudaError_t'
 
 := launch_check (err : launch_error) : () =
     $'if (!err) { printf("cuda_forward launch %s", cudaGetErrorString(!err)); putchar(10); exit(7); }' : ()
@@ -350,15 +332,10 @@
         := best = step_pos s w pos tok
         pos_loop s w (pos + 1u32) steps best
 
-:= open_weights () : () = $'FILE * f = fopen(getenv("MATVEC_BIN"), "rb"); if (f == NULL) exit(4); \
-    fseek(f, 0, SEEK_END)' : ()
-
 := read_weights (w : words) : () =
     open_weights ()
     $'long n = ftell(f); fseek(f, 0, SEEK_SET); if (cudaMallocManaged(&!w, n)) exit(5)' : ()
     $'if (fread(!w, 1, n, f) < (size_t)n) exit(6); fclose(f)' : ()
-
-:= cells_of (w : words) : u32 = $'3 * !w[0] + !w[1] + !w[5] + 2 * !w[2] * !w[6] * (!w[0] * !w[4] / !w[3])' : u32
 
 := zeroed_cells (w : words) : floats =
     := cells = cells_of w

@@ -17,8 +17,8 @@ if (!$SkipChecks -and !$CheckOnly) {
 }
 $work = Join-Path $repo "target/predict/$Label"
 Remove-Item $work -Recurse -Force -ErrorAction Ignore
-New-Item -ItemType Directory -Force (Join-Path $work 'src'), (Join-Path $work 'apps/predict') | Out-Null
-Copy-Item (Join-Path $repo 'src/*') (Join-Path $work 'src')
+New-Item -ItemType Directory -Force (Join-Path $work 'lib'), (Join-Path $work 'apps/predict') | Out-Null
+Copy-Item (Join-Path $repo 'lib/*') (Join-Path $work 'lib')
 Copy-Item (Join-Path $repo 'apps/predict/*') (Join-Path $work 'apps/predict')
 function Set-Text([string] $path, [string] $old, [string] $new) {
     $text = [IO.File]::ReadAllText($path)
@@ -38,7 +38,7 @@ function Set-Manifests([string] $dir, [string] $relative) {
     }
 }
 Set-Manifests 'apps/predict' '../../deps/spiral/lib'
-Set-Manifests 'src' '../deps/spiral/lib'
+Set-Manifests 'lib' '../deps/spiral/lib'
 if ($Candidate.Count) {
     $chain = ($Candidate | ForEach-Object { "|> $_" }) -join ' '
     $predict = Join-Path $work 'apps/predict/predict.spi'
@@ -46,15 +46,14 @@ if ($Candidate.Count) {
     Set-Text $predict ($identity ?? 'inl candidate (c : camp) : camp = c') "$identity $chain"
 }
 if ($Shield -ne 11) {
-    Set-Text (Join-Path $work 'src/combat.spi') 'shielded_defense 11i32 dwarven_shield' "shielded_defense ${Shield}i32 dwarven_shield"
+    Set-Text (Join-Path $work 'lib/combat.spi') 'shielded_defense 11i32 dwarven_shield' "shielded_defense ${Shield}i32 dwarven_shield"
 }
 $env:SPIRAL_COMPILER_PACKAGE_DIR = Join-Path (Resolve-Path (Join-Path $repo 'deps/spiral')) 'deps/The-Spiral-Language/VS Code Plugin'
-$cache = if ($env:SPIRAL_BIN_CACHE_DIR) { $env:SPIRAL_BIN_CACHE_DIR } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'spiral-bin' } else { Join-Path $HOME '.cache/spiral-bin' }
-$dotnet = Join-Path $cache "toolchains/dotnet/dotnet$(if ($IsWindows) { '.exe' })"
-$compiler = Join-Path $cache 'bin/single-flight/SpiralCompiler/Release/net11.0/SpiralCompiler.dll'
+. (Join-Path (Resolve-Path (Join-Path $repo 'deps/spiral')).Path 'apps/compiler/scripts/env.ps1')
+$spiralc = Get-SpiralCompilerCommand
 if ($CheckOnly) {
-    foreach ($entry in (Join-Path $work "apps/predict/$Module.spi"), (Join-Path $work 'src/hunting_pack.spi')) {
-        & $dotnet $compiler --check --timeout-ms 120000 $entry 2>&1 | Select-Object -Last 2 | Write-Host
+    foreach ($entry in (Join-Path $work "apps/predict/$Module.spi"), (Join-Path $work 'lib/hunting_pack.spi')) {
+        & $spiralc.Program @($spiralc.Arguments) --check --timeout-ms 120000 $entry 2>&1 | Select-Object -Last 2 | Write-Host
         if ($LASTEXITCODE -ne 0) { throw "predict / $Label / check failed for $entry (exit $LASTEXITCODE)" }
     }
     return
@@ -65,7 +64,7 @@ $target = @{
     zig = @{ ext = 'zig'; name = 'Zig'; build = { zig build-exe $source -O ReleaseFast --stack 1073741824 -fno-emit-implib "-femit-bin=$exe" } }
 }[$Backend]
 $source = Join-Path $work "predict.$($target.ext)"
-& $dotnet $compiler --backend $target.name (Join-Path $work "apps/predict/$Module.spi") $source 2>&1 | Select-Object -Last 2 | Write-Host
+& $spiralc.Program @($spiralc.Arguments) --backend $target.name (Join-Path $work "apps/predict/$Module.spi") $source 2>&1 | Select-Object -Last 2 | Write-Host
 if ($LASTEXITCODE -ne 0) { throw "predict / $Label / compile failed" }
 $exe = Join-Path $work "predict$(if ($IsWindows) { '.exe' })"
 & $target.build

@@ -1,5 +1,5 @@
 packageDir = '../../deps/spiral/lib'
-packages = ['|core-', 'spiral-', '../../src-']
+packages = ['|core-', 'spiral-', '../../lib-']
 modules = '''
 nextstate_curriculum
 '''

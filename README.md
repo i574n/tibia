@@ -7,7 +7,7 @@ are measured against the best open-source Tibia bots on a public, reproducible b
 
 ## Status 2026-10-30
 
-30 `.spi` modules in `src` (plus `src/standards.spi`, the package's standards checked by `kit standards`), and six apps:
+37 `.spi` modules in `lib` (plus `lib/standards.spi`, the package's standards checked by `rig standards`), and six apps:
 `apps/arena` (24 files: 13 Lua programs for the live client and their shared modules), `apps/map` (the server-map tool
 that generates terrain's walk, road, sight and protection-zone tables; item kinds are lib bitsets),
 `apps/predict` (C predictions over the simulators), `apps/host` (the arena host: world port and executor),
@@ -26,7 +26,7 @@ that generates terrain's walk, road, sight and protection-zone tables; item kind
   pack_sim
   and gpu_sim tests. Its GPU shader inlines to 252k lines (trial run 281 s); `knight_turn` is shared on C only.
 - **Postable:** measured with the poster's own check (`SpiralCompiler --x-compat` and the x profile: 280 weighted
-  characters minus each post's `cN k/n` header and its defused dots), every top-level cell of `src` and the apps fits
+  characters minus each post's `cN k/n` header and its defused dots), every top-level cell of `lib` and the apps fits
   one
   post (2026-10-30). The 17 remaining findings are `@` words inside log strings, which the poster defuses. The generated
   terrain tables are a fan-4 tree of small inline parts, checked equal to the old tables over every word, row and zone
@@ -142,7 +142,7 @@ Every mechanic comes from Canary's source or a live measurement, and the model i
 | Arena terrain | the server map (canary.otbm with appearances.dat), radius 45 around the spot (radius 30 until 2026-10-20, which walled off the eastward road that long hunter chases take) | agrees with the live client scan on 251 of 252 cells |
 | Respawn | `respawning_like_canary`: a killed monster returns after its spawn's cleanup check (30 s), its spawntime and a 4.2 s teleport effect, 94.2 s for spawntime 60 (`canary_respawn_ms`); the hunting-ground studies below use a plain 60 s | Canary `SpawnMonster::checkSpawnMonster` and `scheduleSpawn`; cyclops and trolls are non-blockable, so a player in view does not hold a spawn back. PR-15 (2026-10-20, ten 300 s hunts on the hunting ground with these spawns): 12.80 kills per hunt live against 12.38 predicted (t 0.71), 4.70 cyclops against about 4.7; potions over-counted (14.95 against 12.70, t -4.35), as on every protection-free arena. PR-23 (2026-10-22, ten fresh hunts against the adopted bundle's 14.34 potions and 13.19 kills): 14.8 potions (t 0.62) and 14.2 kills (t 1.89), so PR-15's potion gap was sampling noise |
 | Protection zones and teleports | tiles flagged protection zone in the map (two buildings east of the spot, 420 tiles within radius 45) block walking for every creature but not arrows; teleport tiles are walls like floor changes; the retreat policy never steps into a zone (since 2026-10-20) | Canary `Tile::queryAdd`: monsters may not enter a zone, a teleport or a floor change, and a player in a zone may not attack; live, 4 of 5 retreat clears that ended with no kill stood in the east zone with the cyclopes outside |
-| Client actions | one per 250 ms (a typed readiness witness) | the same gate wraps every competitor |
+| Client actions | one per 250 ms (a typed readiness witness) | the same throttle wraps every competitor |
 | Turn order | death checked before the knight acts | a knight killed by a hit cannot drink in the same tick |
 | Tile occupancy | no two creatures share a tile; steps go around taken tiles | as in Canary |
 | Pathing | arena spot: occupancy-aware routing with Canary's step weights (straight 10, diagonal 25, other creatures as obstacles), so monsters detour around each other; hunting ground: shortest path with straight steps only | Canary's A* (diagonal 25 vs straight 10); checked live (PC-1): a cyclops behind a wall takes exactly the router's straight-step path in all 5 runs, after idling 10-12 s |
@@ -209,7 +209,7 @@ clears, and a five-minute hunting-ground hunt with the shortest-path router and 
 (one seed per GPU thread, 2026-10-14) every lane matches C exactly; a launch costs about 4 s of fixed setup, then about
 0.23 ms per arena clear against 1.6 ms on one C core, so the GPU pays off from about 4000 clears per launch. Large lane
 counts now run in chunks of 1024
-(the 16384-lane hang, WGSL-LANES-LARGE-DISPATCH-HANG, is fixed in the pack-1e compiler).
+(the 16384-lane hang is fixed in the pack-1e compiler).
 
 ## Simulator results
 
@@ -275,7 +275,7 @@ rule.
 ## Live arena
 
 PR-4 (2026-10-14, fixed arena): cyclops clear, BENCHMARK pack v1, full gear restored before every run, the same 250 ms
-action gate and 100 ms decision tick for every competitor, heal below 160, 30 runs each, alternating, every run cleared,
+action throttle and 100 ms decision tick for every competitor, heal below 160, 30 runs each, alternating, every run cleared,
 no deaths, no arena failures. These runs predate the login-protection fix: vBot ended its protection at login and our
 gauges did not, so the vBot row carries about 7 extra hits per clear
 (BENCHMARK.md PR-9 addendum; level on the fixed arena, PR-11).
@@ -303,7 +303,7 @@ every competitor.
 The earlier table, kept as a record of the faulty arena:
 Measured with vBot's HealBot and TargetBot running alongside every `spiral-*` competitor (see the correction above);
 kept as a record until PR-4 replaces it. Cyclops clear, BENCHMARK pack v1: full gear restored before every run, the same
-250 ms action gate and 100 ms decision
+250 ms action throttle and 100 ms decision
 tick for every competitor, heal below 160 unless stated, no deaths in any round below.
 
 | Comparison | Runs | Potions | Result |
@@ -332,15 +332,15 @@ off-screen and muted) stays in a local folder outside the repo (see Running).
 
 | Path | Contents |
 | --- | --- |
-| `src/` | The Spiral package (`spiral.toml` and its modules): rules, typed domain, simulators and their test blocks |
+| `lib/` | The Spiral package (`spiral.toml` and its modules, each with its generated output beside it): rules, typed domain, simulators and their test blocks |
 | `docs/` | The plan, the benchmark with every pre-registration and its result (the one record of each experiment), the modeling notes and prior art |
 | `apps/arena/` | Every OTClient gauge, compiled with the Lua backend. Layers: generic Lua-side state (`lua.spi`), typed client bindings (`client.spi`), the shared gauge lifecycle (`gauge.spi`), shared run modules (`scoreboard`, `observer`, `adjacency`), and one entry per gauge: competitor, random, vbot, nexbot, summon, scan, path, measure, steps. `build.ps1` writes `target/arena/<gauge>.lua`; `-GaugeBody <gauge>` picks one and rebuilds stale outputs |
 | `apps/map/` | The server-map tool (Rust backend): reads Canary's map, writes the generated terrain definitions and the region dump in `results/` |
 | `apps/predict/` | C entries over the simulators: `predict` prints the model's prediction tables for the current bundle (cyclops clears per policy, hunter clears, hunting-ground hunts); `lanes`, `lanes_gpu` and `gpu_plan` run evolution lanes; `sweep` is the saturation sweep; `cfr_arena` measures PR-30 (the CFR brain against retreat-at-2) and `is_softened` measures PR-31 (importance sampling against fresh sims). Only `predict` and the lane entries are in `spiral.toml`; `scripts/predict.ps1 -Module <name>` adds any other entry to its scratch copy of the manifest |
 | `live/` | The live arena layer: the parity layer, bot shims and configs, the run and check scripts, scenario assets, and the block runner |
-| `analysis/` | Log analyses of concluded pre-registrations that kit can't express yet; each is deleted when its kit verb installs. A new pre-registration's method is the kit command in its BENCHMARK test row, never a new script |
+| `analysis/` | Log analyses of concluded pre-registrations that rig can't express yet; each is deleted when its rig verb installs. A new pre-registration's method is the rig command in its BENCHMARK test row, never a new script |
 | `results/` | Live run tables that BENCHMARK.md cites, the live map scan and the map tool's region dump |
-| `scripts/` | `init.ps1`, `build.ps1`, `publish.ps1`, `workflow.ps1` as in the sibling repos, plus `predict.ps1` (builds and runs `apps/predict` with optional candidate builders; `-CheckOnly` type-checks the module and `src` in about a minute without building or running, the cheap gate before queuing a node run) and `score.ps1` (scores candidates under rule D16) |
+| `scripts/` | `init.ps1`, `build.ps1`, `publish.ps1`, `workflow.ps1` as in the sibling repos, plus `predict.ps1` (builds and runs `apps/predict` with optional candidate builders; `-CheckOnly` type-checks the module and `lib` in about a minute without building or running, the cheap check before queuing a node run) and `score.ps1` (scores candidates under rule D16) |
 | `.github/workflows/gh-pages.yml` | CI on Ubuntu and Windows: every test file through Spiral's cells runner, then the published tree |
 
 ## Running
@@ -348,14 +348,14 @@ off-screen and muted) stays in a local folder outside the repo (see Running).
 - Set up: `pwsh scripts/init.ps1` clones spiral next to this repo, links it as `deps/spiral`, installs Lua 5.1 and
   Mesa's software Vulkan on Ubuntu if missing, and builds the WGSL runner into `target/`. `-fast 1` only links and
   builds what is missing.
-- Test: `pwsh scripts/build.ps1` runs every file with tests in `src` and in `apps/arena`, `apps/host`, `apps/offscreen`,
-  `apps/map`, `apps/predict` and `apps/canary` through `deps/spiral/apps/cells/spi/run_notebook.ps1`
-  (or `$SPIRAL_CELLS_ROOT/spi/run_notebook.ps1` when that variable is set) and fails unless every test executed and
+- Test: `pwsh scripts/build.ps1` runs every file with tests in `lib` and in `apps/arena`, `apps/host`, `apps/offscreen`,
+  `apps/map`, `apps/predict` and `apps/canary` through Cells' `run_grimoire.ps1` (from `$SPIRAL_CELLS_ROOT` when that
+  variable is set, else `rig/apps/cells` beside this repo, else the vendored `deps/spiral/apps/cells`) and fails unless every test executed and
   passed (no failed, unsupported, skipped or missing rows); `-Files geometry,views`
   runs a subset. Notebook outputs go to `notebooks/` (ignored by git, published by `scripts/publish.ps1`).
-- Standards: `scripts/build.ps1` first runs `SpiralCompiler format --check` over src and those apps (predict aside) and
+- Standards: `scripts/build.ps1` first runs `SpiralCompiler format --check` over lib and those apps (predict aside) and
   stops on any layout
-  change; locally, `kit standards src apps/arena apps/map` also checks the rules `src/standards.spi` declares (no
+  change; locally, `rig standards lib apps/arena apps/map` also checks the rules `lib/standards.spi` declares (no
   comment lines, LF only, a target above every test, 120 columns, no floating point in 26 integer-only modules).
 - Live arena: the arena needs a local world outside the repo: Canary, MariaDB, OTClient, logs (default
   `~/tibia-local`, or `TIBIA_WORLD`; MariaDB binaries from `TIBIA_MARIADB_BIN`, default scoop's). `pwsh live/setup.ps1`
@@ -370,8 +370,8 @@ off-screen and muted) stays in a local folder outside the repo (see Running).
   1000000`. nExBot is not
   part of the repo (no license); `-Competitors nexbot` expects it under the world's `bots/`.
 - Pre-registered blocks: `pwsh live/block.ps1 -Ledger <ids>` runs the block, then computes each test with
-  `kit experiment analyze` against `target/ledger`, kit's working copy (git-ignored). The record is the BENCHMARK
-  section: register its test there with `kit experiment register target/ledger ...` right after writing it.
+  `rig experiment analyze` against `target/ledger`, rig's working copy (git-ignored). The record is the BENCHMARK
+  section: register its test there with `rig experiment register target/ledger ...` right after writing it.
 
 ## Documents
 
@@ -387,6 +387,6 @@ off-screen and muted) stays in a local folder outside the repo (see Running).
 - Each test target has a reason: `///> c` is the semantic oracle on every rules test, `///> wgsl` the GPU simulator,
   `///> lua` the live client, and `///> rust` only the simulators' golden seeds, because a Rust compile costs about 10 s
   per test (662 s of a 1,164 s suite, 2026-10-13). A module's `static` test only type-checks.
-- Tibia dogfoods the tooling: a missing workflow feature goes into Cells, the compiler or kit as a backlog item before
+- Tibia dogfoods the tooling: a missing workflow feature goes into Cells, the compiler or rig as a backlog item before
   anything works around it, never imitated in Tibia code.
 - Every backlog item names the claim or milestone it serves; one that serves none is dropped, not done.

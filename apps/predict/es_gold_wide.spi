@@ -3,7 +3,13 @@
 :< hunting_pack
 
 := wide_base (heldout_first : u32) : curve::curve_plan =
-    { heldout_first = heldout_first; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+    {
+        heldout_first = heldout_first
+        heldout_count = 200
+        train_seeds = 64
+        last_generation = 8
+        train_margin_percent = 97
+    }
 
 := wide_plan (validation_first : u32) (heldout_first : u32) : es_validated::validated_plan =
     { base = wide_base heldout_first; validation_first = validation_first; validation_count = 1000 }

@@ -4,10 +4,10 @@
 
 :< sm'_operators
 
-:= longer (n : i32) (b : curve::curve_plan) : curve::curve_plan = { b with last_generation = n }
+:= longer (n : i32) (b : curve::curve_plan) : curve::curve_plan = { b ?| last_generation = n }
 
 := long_plan (n : i32) (w : es_validated::validated_plan) : es_validated::validated_plan =
-    { w with base = longer n w::base }
+    { w ?| base = longer n w::base }
 
 := generations_env () : i32 = es_gold_tie::seed_env "TIBIA_GENERATIONS" 16u32 |> conv
 
