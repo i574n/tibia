@@ -1,0 +1,51 @@
+///- --package .
+:# es_gold_capmargin static =
+    :< testing
+
+:< sm'_operators
+:< network
+
+:= margin_cap (margin_percent : i32) (cap : i32) : i32 = cap - es_gold_capped::ceil_div (cap * margin_percent) 100
+
+:= margined (m : i32) (v : es_validated::validated_plan) (c : es_gold_capped::capped_run) : es_gold_capped::capped_run =
+    { c ?| j = es_gold_capped::capped_judge v::base (margin_cap m c::j::limit_ms) }
+
+:= run_of (m : i32) (v : es_validated::validated_plan) (start : weights) : es_gold_capguard::capguard_run =
+    { c = margined m v (es_gold_capped::run_of v start); g = es_gold_guard::run_of 0 v start }
+
+:= capmargin_from (m : i32) (v : es_validated::validated_plan) (start : weights) (seed : u32) : es_gold_tie::tie_pick =
+    := k = run_of m v start
+    es_gold_capguard::climb k
+        (first_round k::c::j (curve::search_of v::base seed) start)
+        (es_gold_tie::nothing_tied start)
+
+:= print_capmargin_seed (m : i32) (v : es_validated::validated_plan) (seed : u32) : () =
+    := p = capmargin_from m v (bc_student::student_weights ()) seed
+    console::write_line (es_paired_gold::both_text v seed (es_gold_tie::as_pick p))
+    es_gold_wide::print_heldout v seed p
+
+:~ ^ print_capmargin_seeds (m : i32) (v : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_capmargin_seed m v seed
+        print_capmargin_seeds m v (seed + 1u32) last
+
+:= print_margin_cap (m : i32) (v : es_validated::validated_plan) : () =
+    := cap = es_gold_capped::student_cap_ms v::base (bc_student::student_weights ())
+    console::write_line (
+        "cap_ms\t" ++#? cap ++# "\tmargin_percent\t" ++#? m ++# "\tmargin_cap_ms\t" ++#? margin_cap m cap
+    )
+
+:= margin_env () : i32 = es_gold_tie::seed_env "TIBIA_CAP_MARGIN" 5u32 |> conv
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    := v, m = es_gold_wide::env_plan (), margin_env ()
+    print_margin_cap m v
+    := first, last = es_gold_capped::seeds_env 125u32 136u32
+    print_capmargin_seeds m v first last
+    0i32
+
+///> c
+:# a_five_percent_margin_lowers_the_cap =
+    := five, none = es_gold_capmargin::margin_cap 5 84158, es_gold_capmargin::margin_cap 0 84158
+    (five, none, es_gold_capmargin::margin_cap 5 100) |> _assert_eq (79950, 84158, 95)

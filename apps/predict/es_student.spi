@@ -1,0 +1,15 @@
+///- --package .
+:# es_student static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:= student_plan () : curve::curve_plan =
+    { heldout_first = 4401; heldout_count = 200; train_seeds = 32; last_generation = 8; train_margin_percent = 100 }
+
+:= main () : i32 =
+    curve::header ()
+    curve::fixed_rows (student_plan ())
+    curve::print_arm_seeds (student_plan ()) "es_from_student" (bc_student::student_weights ()) 1u32 8u32
+    0i32

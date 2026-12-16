@@ -1,0 +1,183 @@
+///- --package .
+:# metric_rows static =
+    :< testing
+
+:< sm'_operators
+
+:== machine_row =
+    {
+        platform : string
+        cpu : string
+        logical_cores : i32
+        memory_gib : f64
+        wgsl_runner : string
+        dx12_compiler : string
+        adapter_request : string
+    }
+
+:== file_row = { file : string; seconds : f64; exit_code : i32 }
+
+:== test_row = { file : string; test : string; target : string; status : string; ms : i32; memo : string }
+
+:== wgsl_row = { file : string; shader : string; bytes : i32; compile_ms : string; run_ms : string; adapter : string }
+
+:| table =
+    | Machines : list machine_row
+    | Files : list file_row
+    | Tests : list test_row
+    | Wgsl : list wgsl_row
+
+:= int_of (text : string) : option i32 = convert::try_convert text
+
+:= machine_of (fields : list string) : option machine_row =
+    ?= fields ?|
+    | platform :: cpu :: cores :: gib :: runner :: dx12 :: adapter :: [] =>
+        ?= int_of cores, convert::parse_f64 gib ?|
+        | Some logical_cores, Some memory_gib =>
+            Some
+                {
+                    platform = platform
+                    cpu = cpu
+                    logical_cores = logical_cores
+                    memory_gib = memory_gib
+                    wgsl_runner = runner
+                    dx12_compiler = dx12
+                    adapter_request = adapter
+                }
+        | _ => None
+    | _ => None
+
+:= file_of (fields : list string) : option file_row =
+    ?= fields ?|
+    | file :: seconds :: code :: [] =>
+        ?= convert::parse_f64 seconds, int_of code ?|
+        | Some s, Some c => Some { file = file; seconds = s; exit_code = c }
+        | _ => None
+    | _ => None
+
+:= test_of (fields : list string) : option test_row =
+    ?= fields ?|
+    | file :: test :: target :: status :: ms :: memo :: [] =>
+        ?= int_of ms ?|
+        | Some m => Some { file = file; test = test; target = target; status = status; ms = m; memo = memo }
+        | None => None
+    | _ => None
+
+:= wgsl_of (fields : list string) : option wgsl_row =
+    ?= fields ?|
+    | file :: shader :: bytes :: compile :: run :: adapter :: [] =>
+        ?= int_of bytes ?|
+        | Some b =>
+            Some { file = file; shader = shader; bytes = b; compile_ms = compile; run_ms = run; adapter = adapter }
+        | None => None
+    | _ => None
+
+:= machine_cells (r : machine_row) : list string =
+    [
+        r::platform
+        r::cpu
+        "" ++#? r::logical_cores
+        "" ++#? r::memory_gib
+        r::wgsl_runner
+        r::dx12_compiler
+        r::adapter_request
+    ]
+
+:= file_cells (r : file_row) : list string = [ r::file; "" ++#? r::seconds; "" ++#? r::exit_code ]
+
+:= test_cells (r : test_row) : list string = [ r::file; r::test; r::target; r::status; "" ++#? r::ms; r::memo ]
+
+:= wgsl_cells (r : wgsl_row) : list string =
+    [ r::file; r::shader; "" ++#? r::bytes; r::compile_ms; r::run_ms; r::adapter ]
+
+:= titles (t : table) : list string =
+    ?= t ?|
+    | Machines _ =>
+        [ "platform"; "cpu"; "logical_cores"; "memory_gib"; "wgsl_runner"; "dx12_compiler"; "adapter_request" ]
+    | Files _ => [ "file"; "seconds"; "exit_code" ]
+    | Tests _ => [ "file"; "test"; "target"; "status"; "ms"; "memo" ]
+    | Wgsl _ => [ "file"; "shader"; "bytes"; "compile_ms"; "run_ms"; "adapter" ]
+
+:= header (t : table) : string =
+    ?= t ?|
+    | Machines _ => "machine_row v1"
+    | Files _ => "file_row v1"
+    | Tests _ => "test_row v1"
+    | Wgsl _ => "wgsl_row v1"
+
+:= body (t : table) : list (list string) =
+    ?= t ?|
+    | Machines rs => rs |> listm::map machine_cells
+    | Files rs => rs |> listm::map file_cells
+    | Tests rs => rs |> listm::map test_cells
+    | Wgsl rs => rs |> listm::map wgsl_cells
+
+:= refused (kind : string) (n : i32) (line : string) : string = kind ++# " line " ++#? n ++# " refused: " ++# line
+
+:~ ^ rows_from \* r.
+    (kind : string) (parse : list string -> option r) (n : i32) (lines : list string) (acc : list r)
+    : result (list r) string
+    =
+    ?= lines ?|
+    | [] => Ok (listm::rev acc)
+    | "" :: rest => rows_from kind parse (n + 1) rest acc
+    | line :: rest =>
+        ?= parse (sm'::split_list "\t" line) ?|
+        | Some r => rows_from kind parse (n + 1) rest (r :: acc)
+        | None => Error (refused kind n line)
+
+:= lift \* r. (wrap : list r -> table) (x : result (list r) string) : result table string =
+    ?= x ?|
+    | Ok rs => Ok (wrap rs)
+    | Error e => Error e
+
+:= table_of (text : string) : result table string =
+    ?= sm'::split_list "\n" text ?|
+    | first :: rest =>
+        ?= first ?|
+        | "machine_row v1" => rows_from "machine_row v1" machine_of 2 rest [] |> lift Machines
+        | "file_row v1" => rows_from "file_row v1" file_of 2 rest [] |> lift Files
+        | "test_row v1" => rows_from "test_row v1" test_of 2 rest [] |> lift Tests
+        | "wgsl_row v1" => rows_from "wgsl_row v1" wgsl_of 2 rest [] |> lift Wgsl
+        | _ => Error ("not a metric_rows v1 file: " ++# first)
+    | [] => Error "empty metric_rows file"
+
+:= line_of (cells : list string) : string =
+    cells |> listm::fold (\ (acc : string) (c : string) => ? acc = "" ?> c |: acc ++# "\t" ++# c) ""
+
+:= text_of (t : table) : string =
+    body t |> listm::fold (\ (acc : string) (cells : list string) => acc ++# line_of cells ++# "\n") (header t ++# "\n")
+
+///> rust
+:# every_kind_reads_back_as_itself =
+    := tables =
+        [
+            Machines [
+                {
+                    platform = "Ubuntu 24.04"
+                    cpu = "EPYC"
+                    logical_cores = 4
+                    memory_gib = 15.5f64
+                    wgsl_runner = ""
+                    dx12_compiler = ""
+                    adapter_request = ""
+                }
+            ]
+            Files [ { file = "arena_cfr"; seconds = 12.5f64; exit_code = 0 } ]
+            Tests [
+                { file = "arena_cfr"; test = "a_test"; target = "rust"; status = "passed"; ms = 840; memo = "miss" }
+            ]
+            Wgsl [
+                { file = "gpu_sim"; shader = "k.wgsl"; bytes = 2048; compile_ms = "3"; run_ms = "7"; adapter = "dx12" }
+            ]
+        ]
+    tables |> listm::map (\ (t : table) => table_of (text_of t)) |> _assert_eq (tables |> listm::map Ok)
+
+///> rust
+:# a_file_of_another_shape_is_refused =
+    table_of "a\tb\nc\td\n" |> _assert_eq (Error "not a metric_rows v1 file: a\tb")
+
+///> rust
+:# a_malformed_row_is_refused_with_its_line_number =
+    table_of "file_row v1\narena_cfr\t12.5\t0\nhunt_sim\tslow\t0\n"
+    |> _assert_eq (Error "file_row v1 line 3 refused: hunt_sim\tslow\t0")

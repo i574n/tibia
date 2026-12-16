@@ -1,0 +1,151 @@
+///- --package .
+:< sm'_operators
+:< engine
+
+:# transformer_gpu_part1 static =
+    :< testing
+
+:= cuda_rows () : list (string * i32 * i32) =
+    [ ("stories15M", 1194i32, 1744i32); ("stories42M", 514i32, 867i32); ("stories110M", 299i32, 380i32) ]
+
+:= ^ cuda_table (rows : list (string * i32 * i32)) : list (list string) =
+    ?= rows ?|
+    | [] => []
+    | (model, run_time, typed) :: rest => [ model; "" ++#? run_time; "" ++#? typed ] :: cuda_table rest
+
+:= entry () : page::entry =
+    {
+        slug = "transformer-gpu-part-1"
+        title = "One Spiral Source, Every Backend, Token-Exact With llama2.c"
+        date = "2026-11-20"
+        kind = page::Article
+        authors = [ { name = "i574n"; handle = "i574n" } ]
+        blurb =
+            "A llama2 transformer written once in Spiral beats llama2.c and llama2.mojo on every cell of a "
+            ^^ "pre-registered Xeon run, meets llama.cpp on a small CPU, runs on CUDA and WGSL token for token, and "
+            ^^ "still trails llama.cpp on the GPU. Part 1: the hunt so far."
+        blocks =
+            [
+                post::Paragraph (
+                    "We wrote the llama2 transformer once, in Spiral, and let the compiler carry it into C, CUDA "
+                    ^^ "and WGSL. No hand-tuned twin per backend, no second source to drift. Every arm is chained to "
+                    ^^ "Karpathy's llama2.c run.c like a prisoner to an oracle: the same greedy tokens, and "
+                    ^^ "bit-identical logits for every change that does not reorder a sum."
+                )
+                post::Heading "The CPU: the references fell"
+                post::Paragraph (
+                    "On the CPU the shapes of the model became types: the row width, the unroll and the number of "
+                    ^^ "accumulators are chosen by the size the type carries, so 288, 512 and 768 each get their own "
+                    ^^ "loop instead of one loop that asks. Judged by a pre-registered rule on three Xeon Gold 6342 "
+                    ^^ "machines, with A/A twins and 99 percent intervals, the typed build beat llama2.c in all six "
+                    ^^ "cells, by 24 to 51 percent, and llama2.mojo in all six as well."
+                )
+                post::Table (
+                    [ "Model, threads"; "vs llama2.mojo" ],
+                    [
+                        [ "stories15M, 1"; "+8.0%" ]
+                        [ "stories15M, 4"; "+63.4%" ]
+                        [ "stories42M, 1"; "+13.6%" ]
+                        [ "stories42M, 4"; "+31.7%" ]
+                        [ "stories110M, 1"; "+15.1%" ]
+                        [ "stories110M, 4"; "+27.5%" ]
+                    ]
+                )
+                post::Note (
+                    "Decode throughput, text identical to run.c, pre-registered rerun of 2026-11-14. The machine "
+                    ^^ "is a rented Gold 6342; a different CPU will move every number."
+                )
+                post::Heading "The GPU: exactness first, speed second"
+                post::Paragraph (
+                    "On CUDA the same discipline turned every optimization into a yes-or-no question. A transposed "
+                    ^^ "weight layout came back bit-identical but 7x slower, which exposed managed-memory pages "
+                    ^^ "ping-ponging between host and card. A device-resident decode loop came back bit-identical but "
+                    ^^ "37 percent slower, which exposed a one-lane argmax. Neither was a wrong answer; both only "
+                    ^^ "showed on the clock. Then the dimensions became types on the GPU too, and the whole decode "
+                    ^^ "step became one captured CUDA graph."
+                )
+                post::Table (
+                    [ "Model"; "CUDA, dims read at run time"; "CUDA, dims as types + one graph" ],
+                    cuda_table (cuda_rows ())
+                )
+                post::Note (
+                    "Decode tok/s on one rented A40, 20 greedy tokens, every arm token-identical to run.c with "
+                    ^^ "logits bit-identical to its baseline. Identical A40 hosts differ by up to 1.75x, so compare "
+                    ^^ "within a table."
+                )
+                post::Paragraph (
+                    "WGSL is a narrow door: no recursion, rigid layouts, a validator to satisfy. It is a "
+                    ^^ "destination for code, not a home for it, so we generate it. One override-specialised shader "
+                    ^^ "serves every model size, and running the whole forward as one persistent grid instead of a "
+                    ^^ "pass per stage made it 3.1x, 2.2x and 1.7x faster on 15M, 42M and 110M than the multi-pass "
+                    ^^ "build it replaced."
+                )
+                post::Heading "Where it stands, honestly"
+                post::Paragraph (
+                    "The rival we have not beaten is llama.cpp. On the same A40, its CUDA build decodes stories15M "
+                    ^^ "at 2361 tok/s and stories42M at 1619, 2.1 to 2.7x ahead of our WGSL. Our CUDA arm has not yet "
+                    ^^ "met it on the same machine, so the GPU is still a hunt."
+                )
+                post::Paragraph (
+                    "On the CPU we have now met it once, on a small two-core AMD EPYC Rome node: same f32 "
+                    ^^ "weights, the same greedy story token for token across all three programs, wall time from "
+                    ^^ "launch to last token, one thread. Ours was faster on stories15M (804 vs 876 ms, ranges apart) "
+                    ^^ "and level within run-to-run spread on stories42M (2048 vs 2071) and stories110M (6521 vs "
+                    ^^ "7005). The same node also humbles us: there, our lead over llama2.c shrinks to 3 to 5 "
+                    ^^ "percent, and on stories110M llama2.c is level with us. The 24 to 51 percent belongs to the "
+                    ^^ "Xeon Gold 6342; how much of it travels is a question for more machines, not a headline."
+                )
+                post::Rule
+                post::Heading "Next"
+                post::Paragraph (
+                    "The llama.cpp rows on the same machines, CPU and GPU, then the backward pass on the GPU from "
+                    ^^ "the same typed graph, so the model can learn where it now only speaks."
+                )
+            ]
+    }
+
+:= ^ tables (blocks : list post::block) : list (list (list string)) =
+    ?= blocks ?|
+    | [] => []
+    | b :: rest =>
+        ?= b ?|
+        | post::Table (_, rows) => rows :: tables rest
+        | _ => tables rest
+
+:= ^ every_row (ok : list string -> bool) (rows : list (list string)) : bool =
+    ?= rows ?|
+    | [] => !+
+    | r :: rest => ok r && every_row ok rest
+
+:= lead_is_positive (row : list string) : bool =
+    ?= row ?|
+    | _ :: lead :: [] => lead |> sm'::starts_with "+"
+    | _ => !-
+
+:= ^ typed_is_faster (rows : list (string * i32 * i32)) : bool =
+    ?= rows ?|
+    | [] => !+
+    | (_, run_time, typed) :: rest => typed > run_time && typed_is_faster rest
+
+///> zig
+:# the_post_carries_its_full_body =
+    := e = entry ()
+    listm::length e::blocks > 10i32 |> _assert_eq !+
+
+///> zig
+:# the_mojo_table_shows_a_lead_in_every_cell =
+    := e = entry ()
+    := won =
+        ?= tables e::blocks ?|
+        | cpu :: _ => every_row lead_is_positive cpu
+        | [] => !-
+    won |> _assert_eq !+
+
+///> zig
+:# dims_as_types_beat_dims_at_run_time_on_every_model =
+    typed_is_faster (cuda_rows ()) |> _assert_eq !+
+
+///> zig
+:# the_cuda_table_renders_the_measured_numbers =
+    cuda_table (cuda_rows ())
+    |> _assert_eq [ [ "stories15M"; "1194"; "1744" ]; [ "stories42M"; "514"; "867" ]; [ "stories110M"; "299"; "380" ] ]

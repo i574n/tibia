@@ -1,0 +1,7 @@
+///- --package .
+:< sm'_operators
+
+:= number_or \* t. (text : string) (fallback : t) : t =
+    optionm'::default_value fallback (convert::try_convert (sm'::trim text))
+
+:= env_number_or \* t. (name : string) (fallback : t) : t = number_or (env::get_environment_variable name) fallback

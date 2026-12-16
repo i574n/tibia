@@ -1,0 +1,10 @@
+///- --package .
+:< sm'_operators
+:< hunting_pack
+
+:= third_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 8101; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 8001; validation_count = 100 }
+
+:= main () : i32 = es_gold_tie::run_seeds es_gold_tie::LeadGold (third_plan ()) 81u32 88u32

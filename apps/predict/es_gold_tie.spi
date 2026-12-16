@@ -1,0 +1,92 @@
+///- --package .
+:# es_gold_tie static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:== tie_pick = { w : network::weights; at : i32; gold : i32; clear : i32 }
+
+:== validation_pair = { gold : i32; clear : i32 }
+
+:= the_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 6901; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 6801; validation_count = 100 }
+
+:= seed_pair (t : tactic) (seed : u32) : validation_pair =
+    := l = es_paired_gold::seed_ledger t seed
+    { gold = units::value_of (clear_loss l); clear = 0 - l::clear_ms }
+
+:= pair_add (a : validation_pair) (b : validation_pair) : validation_pair =
+    { gold = a::gold + b::gold; clear = a::clear + b::clear }
+
+:~ ^ pair_sum (t : tactic) (seed : u32) (last : u32) (acc : validation_pair) : validation_pair =
+    ? seed > last ?> acc |: pair_sum t (seed + 1u32) last (pair_add acc (seed_pair t seed))
+
+:= validation_of (v : es_validated::validated_plan) (w : network::weights) : validation_pair =
+    := first = v::validation_first
+    pair_sum (curve::indep w) first (first + conv v::validation_count - 1u32) { gold = 0; clear = 0 }
+
+:| lead =
+    | LeadGold
+    | LeadClear
+
+:= band (x : i32) : i32 = (? x < 0 ?> 0 - x |: x) / 100
+
+:= wins_lead (a : i32) (b : i32) (c : i32) (d : i32) : bool = ? a > c + band c ?> !+ |: a >= c - band c && b > d
+
+:= kept (l : lead) (s : validation_pair) (p : tie_pick) : bool =
+    ? p::at < 0
+    ?> !+
+    |:
+        ?= l ?|
+        | LeadGold => wins_lead s::gold s::clear p::gold p::clear
+        | LeadClear => wins_lead s::clear s::gold p::clear p::gold
+
+:= nothing_tied (start : network::weights) : tie_pick = { w = start; at = -1; gold = 0; clear = 0 }
+
+:= tie_better (l : lead) (v : es_validated::validated_plan) (r : network::weight_round) (p : tie_pick) : tie_pick =
+    := s = validation_of v r::parent::w
+    ? kept l s p ?> { w = r::parent::w; at = r::index; gold = s::gold; clear = s::clear } |: p
+
+:~ ^ climb_tie (l : lead) (v : es_validated::validated_plan) (r : network::weight_round) (p : tie_pick) : tie_pick =
+    := best = tie_better l v r p
+    ? r::index < v::base::last_generation ?> climb_tie l v (curve::next_round v::base r) best |: best
+
+:= tie_search_from (l : lead) (v : es_validated::validated_plan) (start : network::weights) (seed : u32) : tie_pick =
+    climb_tie l v (es_gold_pick::first_gold_round v start seed) (nothing_tied start)
+
+:= as_pick (p : tie_pick) : es_validated::pick = { w = p::w; at = p::at; score = p::gold }
+
+:= print_tie_pick (l : lead) (q : es_validated::validated_plan) (seed : u32) : () =
+    := p = tie_search_from l q (bc_student::student_weights ()) seed
+    console::write_line (es_paired_gold::both_text q seed (as_pick p))
+
+:~ ^ print_seeds (l : lead) (q : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_tie_pick l q seed
+        print_seeds l q (seed + 1u32) last
+
+:= seed_env (name : string) (fallback : u32) : u32 = parsed::env_number_or name fallback
+
+:= run_seeds (l : lead) (q : es_validated::validated_plan) (first : u32) (last : u32) : i32 =
+    console::write_line (es_paired_gold::header ())
+    print_seeds l q (seed_env "TIBIA_SEED_FIRST" first) (seed_env "TIBIA_SEED_LAST" last)
+    0i32
+
+:= main () : i32 = run_seeds LeadGold (the_plan ()) 49u32 56u32
+
+:= tie_fixture () : tie_pick = { w = network::zero_weights (); at = 3; gold = 0 - 1000; clear = 0 - 500 }
+
+:= keeps (l : lead) (lost : i32) (ms : i32) : bool = kept l { gold = 0 - lost; clear = 0 - ms } (tie_fixture ())
+
+///> c
+:# a_clear_gain_inside_the_band_is_kept =
+    (keeps LeadGold 1005 400, keeps LeadGold 1005 600, keeps LeadGold 1020 100, keeps LeadGold 900 900)
+    |> _assert_eq (!+, !-, !-, !+)
+
+///> c
+:# a_gold_gain_inside_the_clear_band_is_kept =
+    (keeps LeadClear 900 502, keeps LeadClear 1100 502, keeps LeadClear 900 520, keeps LeadClear 2000 400)
+    |> _assert_eq (!+, !-, !-, !+)

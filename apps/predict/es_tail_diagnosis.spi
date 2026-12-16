@@ -1,0 +1,50 @@
+///- --package .
+:< sm'_operators
+:< hunting_pack
+
+:== tail_case = { lead : es_gold_tie::lead; plan : es_validated::validated_plan; search_seed : u32 }
+
+:== evaluated = { set : string; search_seed : u32; at : i32; mine : tactic }
+
+:= clear_case (search_seed : u32) : tail_case =
+    { lead = es_gold_tie::LeadClear; plan = es_clear_tie::clear_plan (); search_seed = search_seed }
+
+:= gold_case (search_seed : u32) : tail_case =
+    { lead = es_gold_tie::LeadGold; plan = es_gold_tie_third::third_plan (); search_seed = search_seed }
+
+:= case_of (search_seed : u32) : tail_case = ? search_seed = 66u32 ?> clear_case search_seed |: gold_case search_seed
+
+:= ledger_text (l : clear_ledger) : string =
+    "\t" ++#? l::clear_potions ++# "\t" ++#? l::clear_deaths ++# "\t" ++#? l::clear_ms
+
+:= line_head (e : evaluated) (seed : u32) : string =
+    "ledger\t" ++# e::set ++# "\t" ++#? e::search_seed ++# "\t" ++#? e::at ++# "\t" ++#? seed
+
+:= seed_line (e : evaluated) (seed : u32) : string =
+    := mine = ledger_text (es_paired_gold::seed_ledger e::mine seed)
+    line_head e seed ++# mine ++# ledger_text (es_paired_gold::seed_ledger (es_paired::student ()) seed)
+
+:~ ^ print_range (e : evaluated) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        console::write_line (seed_line e seed)
+        print_range e (seed + 1u32) last
+
+:= print_block (e : evaluated) (first : u32) (count : i32) : () = print_range e first (first + conv count - 1u32)
+
+:= evaluated_of (c : tail_case) : evaluated =
+    := p = es_gold_tie::tie_search_from c::lead c::plan (bc_student::student_weights ()) c::search_seed
+    { set = "validation"; search_seed = c::search_seed; at = p::at; mine = curve::indep p::w }
+
+:= print_case (c : tail_case) : () =
+    := e = evaluated_of c
+    print_block e c::plan::validation_first c::plan::validation_count
+    print_block { e ?| set = "heldout" } c::plan::base::heldout_first c::plan::base::heldout_count
+
+:= header () : string =
+    "row\tset\tsearch_seed\tchosen_generation\tseed"
+    ++# "\tcandidate_potions\tcandidate_deaths\tcandidate_ms\tstudent_potions\tstudent_deaths\tstudent_ms"
+
+:= main () : i32 =
+    console::write_line (header ())
+    print_case (case_of (es_gold_tie::seed_env "TIBIA_SEED_FIRST" 82u32))
+    0i32

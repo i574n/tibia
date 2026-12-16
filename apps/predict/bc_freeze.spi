@@ -1,0 +1,15 @@
+///- --package .
+:# bc_freeze static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:~ ^ print_weights (w : network::weights) (i : i32) : () =
+    ? i < network::weight_count () ?>
+        console::write_line ("weight\t" ++#? i ++# "\t" ++#? network::weight w i)
+        print_weights w (i + 1)
+
+:= main () : i32 =
+    print_weights (bc_confirm::retrained ()) 0
+    0i32

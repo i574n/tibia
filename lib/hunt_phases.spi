@@ -1,0 +1,95 @@
+///- --package .
+:# hunt_phases static =
+    :< testing
+
+:< sm'_operators
+
+:! hunting = ()
+
+:! refilling = ()
+
+:! retreating = ()
+
+:! dead = ()
+
+:== supply_view = { potions : i32; capacity : i32; health_percent : i32 }
+
+:== supply_rule = { retreat_below_health_percent : i32; refill_below_potion_percent : i32 }
+
+:| next_move =
+    | KeepHunting
+    | GoRefill
+    | Retreat
+
+:! !! hunt p = { elapsed_ms : i32; potions : i32; capacity : i32; deaths : i32; refills : i32 }
+
+:= start (capacity : i32) : hunt hunting =
+    hunt { elapsed_ms = 0; potions = capacity; capacity = capacity; deaths = 0; refills = 0 }
+
+:= elapsed_of \* p. ((hunt h) : hunt p) : i32 = h::elapsed_ms
+
+:= potions_of \* p. ((hunt h) : hunt p) : i32 = h::potions
+
+:= deaths_of \* p. ((hunt h) : hunt p) : i32 = h::deaths
+
+:= refills_of \* p. ((hunt h) : hunt p) : i32 = h::refills
+
+:= view_of ((hunt h) : hunt hunting) (health_percent : i32) : supply_view =
+    { potions = h::potions; capacity = h::capacity; health_percent = health_percent }
+
+:= decide (r : supply_rule) (v : supply_view) : next_move =
+    ? v::health_percent < r::retreat_below_health_percent
+    ?> Retreat
+    |? v::potions * 100 < r::refill_below_potion_percent * v::capacity
+    ?> GoRefill
+    |: KeepHunting
+
+:= move_name (m : next_move) : string =
+    ?= m ?|
+    | KeepHunting => "keep hunting"
+    | GoRefill => "go refill"
+    | Retreat => "retreat"
+
+:= hunted ((hunt h) : hunt hunting) (ms : i32) (drank : i32) : hunt hunting =
+    hunt { h ?| elapsed_ms = h::elapsed_ms + ms; potions = h::potions - drank }
+
+:= leaves_to_refill ((hunt h) : hunt hunting) : hunt refilling = hunt h
+
+:= refilled ((hunt h) : hunt refilling) (trip_ms : i32) : hunt hunting =
+    hunt { h ?| elapsed_ms = h::elapsed_ms + trip_ms; potions = h::capacity; refills = h::refills + 1 }
+
+:= retreats ((hunt h) : hunt hunting) : hunt retreating = hunt h
+
+:= recovers ((hunt h) : hunt retreating) (ms : i32) : hunt hunting = hunt { h ?| elapsed_ms = h::elapsed_ms + ms }
+
+:= dies_hunting ((hunt h) : hunt hunting) : hunt dead = hunt { h ?| deaths = h::deaths + 1 }
+
+:= dies_retreating ((hunt h) : hunt retreating) : hunt dead = hunt { h ?| deaths = h::deaths + 1 }
+
+:= respawns ((hunt h) : hunt dead) : hunt refilling = hunt h
+
+:= sample_rule () : supply_rule = { retreat_below_health_percent = 30; refill_below_potion_percent = 20 }
+
+///> c
+:# the_move_reads_only_the_supply_view_through_its_rule =
+    := r = sample_rule ()
+    (
+        move_name (decide r { potions = 50; capacity = 100; health_percent = 20 }),
+        move_name (decide r { potions = 10; capacity = 100; health_percent = 80 }),
+        move_name (decide r { potions = 50; capacity = 100; health_percent = 80 })
+    )
+    |> _assert_eq ("retreat", "go refill", "keep hunting")
+
+///> c
+:# a_long_hunt_moves_only_along_legal_phase_edges =
+    := r = sample_rule ()
+    := worn = hunted (start 100) 600000 85
+    := moved = decide r (view_of worn 90)
+    := back = refilled (leaves_to_refill worn) 120000
+    := revived = refilled (respawns (dies_retreating (retreats back))) 90000
+    (move_name moved, potions_of back, elapsed_of back, refills_of revived, deaths_of revived, elapsed_of revived)
+    |> _assert_eq ("go refill", 100i32, 720000i32, 2i32, 1i32, 810000i32)
+
+///> c
+:# a_dead_knight_cannot_hunt_again_without_a_refill fails "Unification failure" =
+    hunted (dies_hunting (start 100)) 1000 0 |> ignore

@@ -1,0 +1,177 @@
+///- --package .
+:# cuda_attn_grad static =
+    :< sm'_operators
+
+:< sm'_operators
+
+:< cuda_common
+
+:~ cell (s : floats) (i : u32) : f32 = $'!s[!i]' : f32
+
+:~ ^ dot_from (a : floats) (ao : u32) (b : floats) (bo : u32) (d : u32) (c : u32) (acc : f32) : f32 =
+    ? c >= d ?> acc |: dot_from a ao b bo d (c + 1u32) (acc + cell a (ao + c) * cell b (bo + c))
+
+:~ ^ score_fill (q : floats) (k : floats) (s : floats) (t : u32) (d : u32) (i : u32) (inv : f32) (j : u32) : () =
+    ? j <= i ?>
+        put s (i * t + j) (dot_from q (i * d) k (j * d) d 0u32 0.0f32 * inv)
+        score_fill q k s t d i inv (j + 1u32)
+
+:~ ^ row_max (s : floats) (t : u32) (i : u32) (j : u32) (m : f32) : f32 =
+    := x = ? j <= i ?> cell s (i * t + j) |: m
+    ? j > i ?> m |: row_max s t i (j + 1u32) (? x > m ?> x |: m)
+
+:~ ^ exp_fill (s : floats) (t : u32) (i : u32) (m : f32) (j : u32) (acc : f32) : f32 =
+    ? j > i
+    ?> acc
+    |:
+        := e = $'expf(!s[!i * !t + !j] - !m)' : f32
+        put s (i * t + j) e
+        exp_fill s t i m (j + 1u32) (acc + e)
+
+:~ ^ divide_fill (s : floats) (t : u32) (i : u32) (sum : f32) (j : u32) : () =
+    ? j <= i ?>
+        put s (i * t + j) (cell s (i * t + j) / sum)
+        divide_fill s t i sum (j + 1u32)
+
+:~ ^ dp_fill (dout : floats) (v : floats) (dp : floats) (t : u32) (d : u32) (i : u32) (j : u32) : () =
+    ? j <= i ?>
+        put dp (i * t + j) (dot_from dout (i * d) v (j * d) d 0u32 0.0f32)
+        dp_fill dout v dp t d i (j + 1u32)
+
+:~ ^ inner_from (dp : floats) (p : floats) (t : u32) (i : u32) (j : u32) (acc : f32) : f32 =
+    ? j > i ?> acc |: inner_from dp p t i (j + 1u32) (acc + cell dp (i * t + j) * cell p (i * t + j))
+
+:~ ^ ds_fill (p : floats) (dp : floats) (ds : floats) (t : u32) (i : u32) (inner : f32) (inv : f32) (j : u32) : () =
+    ? j <= i ?>
+        put ds (i * t + j) (cell p (i * t + j) * (cell dp (i * t + j) - inner) * inv)
+        ds_fill p dp ds t i inner inv (j + 1u32)
+
+:~ inverse_root (d : u32) : f32 = $'1.0f / sqrtf((float)!d * 1.0f)' : f32
+
+:~ softmax_row (s : floats) (t : u32) (i : u32) : () =
+    := m = row_max s t i 1u32 (cell s (i * t))
+    divide_fill s t i (exp_fill s t i m 0u32 0.0f32) 0u32
+
+:~ row_lane
+    (q : floats) (k : floats) (v : floats) (dout : floats) (p : floats) (dp : floats) (ds : floats) (t : u32) (d : u32)
+    : ()
+    =
+    := i = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? i < t ?>
+        := inv = inverse_root d
+        score_fill q k p t d i inv 0u32
+        softmax_row p t i
+        dp_fill dout v dp t d i 0u32
+        ds_fill p dp ds t i (inner_from dp p t i 0u32 0.0f32) inv 0u32
+
+:~ ^ dq_from (ds : floats) (k : floats) (t : u32) (d : u32) (i : u32) (c : u32) (j : u32) (acc : f32) : f32 =
+    ? j > i ?> acc |: dq_from ds k t d i c (j + 1u32) (acc + cell ds (i * t + j) * cell k (j * d + c))
+
+:~ dq_lane (ds : floats) (k : floats) (dq : floats) (t : u32) (d : u32) : () =
+    := x = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? x < t * d ?> put dq x (dq_from ds k t d (x / d) (x % d) 0u32 (cell dq x))
+
+:~ ^ dk_from (ds : floats) (q : floats) (t : u32) (d : u32) (j : u32) (c : u32) (i : u32) (acc : f32) : f32 =
+    ? i >= t ?> acc |: dk_from ds q t d j c (i + 1u32) (acc + cell ds (i * t + j) * cell q (i * d + c))
+
+:~ ^ dv_from (p : floats) (dout : floats) (t : u32) (d : u32) (j : u32) (c : u32) (i : u32) (acc : f32) : f32 =
+    ? i >= t ?> acc |: dv_from p dout t d j c (i + 1u32) (acc + cell p (i * t + j) * cell dout (i * d + c))
+
+:~ kv_lane
+    (ds : floats) (p : floats) (q : floats) (dout : floats) (dk : floats) (dv : floats) (t : u32) (d : u32)
+    : ()
+    =
+    := x = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? x < t * d ?>
+        := j, c = x / d, x % d
+        put dk x (dk_from ds q t d j c j (cell dk x))
+        put dv x (dv_from p dout t d j c j (cell dv x))
+
+:= config_for (lanes : u32) : launch_config =
+    := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
+    $'!config.gridDim = (!lanes + 63) / 64' : ()
+    $'!config.blockDim = 64' : ()
+    config
+
+:= launch_check (err : launch_error) : () =
+    $'if (!err) { printf("cuda_attn_grad launch %s", cudaGetErrorString(!err)); putchar(10); exit(7); }' : ()
+
+:= synced () : () = $'if (cudaDeviceSynchronize()) exit(8)' : ()
+
+:== tensors = { q : floats; k : floats; v : floats; dout : floats; p : floats; dp : floats; ds : floats }
+
+:~ launch_rows (a : tensors) (t : u32) (d : u32) : () =
+    := dvv = ~~> CudaDevice row_lane a::q a::k a::v a::dout a::p a::dp a::ds t d
+    := cfg = config_for t
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dvv)' : launch_error)
+
+:~ launch_dq (a : tensors) (dq : floats) (t : u32) (d : u32) : () =
+    := dvv = ~~> CudaDevice dq_lane a::ds a::k dq t d
+    := cfg = config_for (t * d)
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dvv)' : launch_error)
+
+:~ launch_kv (a : tensors) (dk : floats) (dv : floats) (t : u32) (d : u32) : () =
+    := dvv = ~~> CudaDevice kv_lane a::ds a::p a::q a::dout dk dv t d
+    := cfg = config_for (t * d)
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dvv)' : launch_error)
+
+:~ ^ fill_from (p : floats) (count : u32) (salt : u32) (i : u32) : () =
+    ? i < count ?>
+        put p i (wave_value i salt)
+        fill_from p count salt (i + 1u32)
+
+:~ twin
+    (q : floats) (k : floats) (v : floats) (g : floats) (tq : floats) (tk : floats) (tv : floats) (t : u32) (d : u32)
+    : ()
+    =
+    $'float inv = 1.0f / sqrtf((float)!d * 1.0f); float *p = (float *)malloc(sizeof(float) * !t); \
+    float *dp = (float *)malloc(sizeof(float) * !t); \
+    for (unsigned i = 0; i < !t; i++) { \
+        for (unsigned j = 0; j <= i; j++) { float acc = 0.0f; \
+            for (unsigned c = 0; c < !d; c++) acc = acc + !q[i * !d + c] * !k[j * !d + c]; p[j] = acc * inv; } \
+        float m = p[0]; for (unsigned j = 1; j <= i; j++) m = p[j] > m ? p[j] : m; \
+        float sum = 0.0f; for (unsigned j = 0; j <= i; j++) { float e = expf(p[j] - m); p[j] = e; sum = sum + e; } \
+        for (unsigned j = 0; j <= i; j++) p[j] = p[j] / sum; \
+        for (unsigned j = 0; j <= i; j++) { float acc = 0.0f; \
+            for (unsigned c = 0; c < !d; c++) acc = acc + !g[i * !d + c] * !v[j * !d + c]; dp[j] = acc; } \
+        float inner = 0.0f; for (unsigned j = 0; j <= i; j++) inner = inner + dp[j] * p[j]; \
+        for (unsigned j = 0; j <= i; j++) { float ds = p[j] * (dp[j] - inner) * inv; \
+            for (unsigned c = 0; c < !d; c++) !tq[i * !d + c] = !tq[i * !d + c] + ds * !k[j * !d + c]; \
+            for (unsigned c = 0; c < !d; c++) !tk[j * !d + c] = !tk[j * !d + c] + ds * !q[i * !d + c]; \
+            for (unsigned c = 0; c < !d; c++) !tv[j * !d + c] = !tv[j * !d + c] + p[j] * !g[i * !d + c]; } } \
+    free(p); free(dp)' : ()
+
+:~ inputs (t : u32) (d : u32) : tensors =
+    := q, k, v, dout = managed (t * d), managed (t * d), managed (t * d), managed (t * d)
+    fill_from q (t * d) 3u32 0u32
+    fill_from k (t * d) 5u32 0u32
+    fill_from v (t * d) 7u32 0u32
+    fill_from dout (t * d) 11u32 0u32
+    { q = q; k = k; v = v; dout = dout; p = managed (t * t); dp = managed (t * t); ds = managed (t * t) }
+
+:~ check_shape (t : u32) (d : u32) : f32 =
+    := a = inputs t d
+    := dq, dk, dv = managed (t * d), managed (t * d), managed (t * d)
+    := tq, tk, tv = managed (t * d), managed (t * d), managed (t * d)
+    launch_rows a t d
+    synced ()
+    launch_dq a dq t d
+    launch_kv a dk dv t d
+    synced ()
+    twin a::q a::k a::v a::dout tq tk tv t d
+    := wq = worst_from dq tq (t * d) 0u32 0.0f32
+    := wk, wv = worst_from dk tk (t * d) 0u32 0.0f32, worst_from dv tv (t * d) 0u32 0.0f32
+    $'printf("t %u d %u dq %.3e dk %.3e dv %.3e", !t, !d, (double)!wq, (double)!wk, (double)!wv); putchar(10)' : ()
+    $'fmaxf(!wq, fmaxf(!wk, !wv))' : f32
+
+:~ run_checks () : () =
+    := a, b, c = check_shape 1u32 48u32, check_shape 8u32 48u32, check_shape 64u32 32u32
+    := e, f, g = check_shape 64u32 64u32, check_shape 256u32 48u32, check_shape 256u32 64u32
+    := worst = $'fmaxf(fmaxf(fmaxf(!a, !b), fmaxf(!c, !e)), fmaxf(!f, !g))' : f32
+    $'printf("CUDA-ATTN-GRAD worst_rel %.3e %s", (double)!worst, !worst <= 1e-5f ? "PASS" : "FAIL"); putchar(10)' : ()
+    $'if (!worst > 1e-5f) exit(9)' : ()
+
+:= main () : i32 =
+    := vars = ~~> CudaHost run_checks ()
+    $'kernel(#vars)' : ()
+    0i32

@@ -1,0 +1,178 @@
+///- --package .
+:# knight_spells static =
+    :< testing
+
+:< vocations
+
+:| knight_strike v =
+    | FierceBerserk :: knight_strike knight
+    | FrontSweep :: knight_strike knight
+    | BrutalStrike :: knight_strike knight
+    | WhirlwindThrow :: knight_strike knight
+    | Groundshaker :: knight_strike knight
+
+:= words_of (s : knight_strike knight) : string =
+    ?= s ?|
+    | FierceBerserk => "exori gran"
+    | FrontSweep => "exori min"
+    | BrutalStrike => "exori ico"
+    | WhirlwindThrow => "exori hur"
+    | Groundshaker => "exori mas"
+
+:= level_of (s : knight_strike knight) : i32 =
+    ?= s ?|
+    | FierceBerserk => 90
+    | FrontSweep => 70
+    | BrutalStrike => 16
+    | WhirlwindThrow => 28
+    | Groundshaker => 33
+
+:= mana_of (s : knight_strike knight) : i32 =
+    ?= s ?|
+    | FierceBerserk => 340
+    | FrontSweep => 200
+    | BrutalStrike => 30
+    | WhirlwindThrow => 40
+    | Groundshaker => 160
+
+:= cooldown_of (s : knight_strike knight) : i32 =
+    ?= s ?|
+    | Groundshaker => 8000
+    | _ => 6000
+
+:= attack_group_ms () : i32 = 2000
+
+:= castable (level : i32) (mana : i32) (s : knight_strike knight) : bool = level >= level_of s && mana >= mana_of s
+
+:== strike_inputs = { level : i32; skill : i32; attack : i32 }
+
+:== hp_amount = units::amount quantity::hitpoints
+
+:== strike_bounds = { least : hp_amount; most : hp_amount }
+
+:= hp_over (numerator : i32) (denominator : i32) : hp_amount = quantity::hp (numerator / denominator)
+
+:= product (x : strike_inputs) : i32 = x::skill * x::attack
+
+:= berserk_bounds (x : strike_inputs) : strike_bounds =
+    {
+        least = hp_over (0 - (2 * x::level + 5 * (x::skill + x::attack)) * 11) 100
+        most = hp_over (0 - (2 * x::level + 15 * (x::skill + x::attack)) * 11) 100
+    }
+
+:= fierce_bounds (x : strike_inputs) : strike_bounds =
+    {
+        least = hp_over (0 - (2 * x::level + 11 * (x::skill + 2 * x::attack)) * 11) 100
+        most = hp_over (0 - (x::level + 15 * (x::skill + 2 * x::attack)) * 11) 50
+    }
+
+:= sweep_bounds (x : strike_inputs) : strike_bounds =
+    {
+        least = hp_over (0 - (4 * product x + 3100 + 20 * x::level) * 11) 1000
+        most = hp_over (0 - (8 * product x + 4500 + 20 * x::level) * 11) 1000
+    }
+
+:= brutal_bounds (x : strike_inputs) : strike_bounds =
+    {
+        least = hp_over (0 - (2 * product x + 400 + 20 * x::level) * 128) 10000
+        most = hp_over (0 - (4 * product x + 900 + 20 * x::level) * 128) 10000
+    }
+
+:= whirl_bounds (x : strike_inputs) : strike_bounds =
+    {
+        least = hp_over (0 - (3 * x::level + 5 * (x::skill + x::attack)) * 128) 1500
+        most = hp_over (0 - (x::level + 5 * (x::skill + x::attack)) * 128) 500
+    }
+
+:= shaker_bounds (x : strike_inputs) : strike_bounds =
+    {
+        least = hp_over (0 - (2 * x::level + 5 * (x::skill + x::attack)) * 128) 1000
+        most = hp_over (0 - (2 * x::level + 11 * (x::skill + x::attack)) * 128) 1000
+    }
+
+:= bounds_of (s : knight_strike knight) (x : strike_inputs) : strike_bounds =
+    ?= s ?|
+    | FierceBerserk => fierce_bounds x
+    | FrontSweep => sweep_bounds x
+    | BrutalStrike => brutal_bounds x
+    | WhirlwindThrow => whirl_bounds x
+    | _ => shaker_bounds x
+
+:= bound_values (b : strike_bounds) : i32 * i32 = units::value_of b::least, units::value_of b::most
+
+:== strike_timers =
+    {
+        fierce_at : i32
+        sweep_at : i32
+        brutal_at : i32
+        whirl_at : i32
+        shaker_at : i32
+        group_at : i32
+    }
+
+:= idle_strikes () : strike_timers =
+    { fierce_at = 0; sweep_at = 0; brutal_at = 0; whirl_at = 0; shaker_at = 0; group_at = 0 }
+
+:= own_at (s : knight_strike knight) (t : strike_timers) : i32 =
+    ?= s ?|
+    | FierceBerserk => t::fierce_at
+    | FrontSweep => t::sweep_at
+    | BrutalStrike => t::brutal_at
+    | WhirlwindThrow => t::whirl_at
+    | Groundshaker => t::shaker_at
+
+:= with_rest (s : knight_strike knight) (at : i32) (t : strike_timers) : strike_timers =
+    ?= s ?|
+    | WhirlwindThrow => { t ?| whirl_at = at }
+    | _ => { t ?| shaker_at = at }
+
+:= with_own (s : knight_strike knight) (at : i32) (t : strike_timers) : strike_timers =
+    ?= s ?|
+    | FierceBerserk => { t ?| fierce_at = at }
+    | FrontSweep => { t ?| sweep_at = at }
+    | BrutalStrike => { t ?| brutal_at = at }
+    | _ => with_rest s at t
+
+:= can_cast (now : i32) (s : knight_strike knight) (t : strike_timers) : bool =
+    cooldowns::later (own_at s t) t::group_at <= now
+
+:= after_cast (now : i32) (s : knight_strike knight) (t : strike_timers) : strike_timers =
+    := owned = with_own s (now + cooldown_of s) t
+    { owned ?| group_at = now + attack_group_ms () }
+
+///> c
+:# knight_strike_data_matches_canary_scripts =
+    (level_of FrontSweep, mana_of FrontSweep, cooldown_of FrontSweep, cooldown_of Groundshaker, level_of BrutalStrike)
+    |> _assert_eq (70i32, 200i32, 6000i32, 8000i32, 16i32)
+
+///> c
+:# berserk_bounds_match_canary_double_formulas =
+    := ~level = 100i32
+    bound_values (berserk_bounds { level = level; skill = 80; attack = 50 }) |> _assert_eq (0 - 93, 0 - 236)
+
+///> c
+:# brutal_strike_bounds_match_canary_double_formulas =
+    := ~level = 100i32
+    bound_values (bounds_of BrutalStrike { level = level; skill = 80; attack = 50 }) |> _assert_eq (0 - 133, 0 - 241)
+
+///> c
+:# whirlwind_throw_bounds_match_canary_double_formulas =
+    := ~level = 100i32
+    bound_values (bounds_of WhirlwindThrow { level = level; skill = 80; attack = 50 }) |> _assert_eq (0 - 81, 0 - 192)
+
+///> c
+:# a_paladin_cannot_cast_front_sweep fails "Unification failure" =
+    := s : knight_strike paladin = FrontSweep
+    level_of s
+
+///> c
+:# knight_strikes_share_the_attack_group =
+    := ~now = 0i32
+    := h = idle_strikes () |> after_cast now FrontSweep
+    (can_cast (now + 1999) BrutalStrike h, can_cast (now + 2000) BrutalStrike h) |> _assert_eq (!-, !+)
+
+///> c
+:# a_knight_strike_keeps_its_own_cooldown =
+    := ~now = 0i32
+    := h = idle_strikes () |> after_cast now FrontSweep
+    (can_cast (now + 5999) FrontSweep h, can_cast (now + 6000) FrontSweep h) |> _assert_eq (!-, !+)

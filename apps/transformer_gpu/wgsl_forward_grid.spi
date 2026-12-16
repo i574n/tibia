@@ -1,0 +1,807 @@
+:# wgsl_forward_grid static =
+    :< testing
+
+:< wgsl_common
+
+:= declare_dot4 () : () =
+    global (
+        "fn fwd_dot4(q: u32, x0: f32, x1: f32, x2: f32, x3: f32, acc: f32) -> f32 { let w = "
+        ^^ "bitcast<vec4<f32>>(spiral_input[q]); return fma(w.w, x3, fma(w.z, x2, fma(w.y, x1, fma(w.x, x0, acc)))); "
+        ^^ "}"
+    )
+
+:= declare () : () =
+    global "@group(0) @binding(3) var<storage, read> spiral_input: array<vec4<u32>>;"
+    global "fn fwd_word(i: u32) -> u32 { let p = select(i + 1u, i, i < 7u); return spiral_input[p / 4u][p % 4u]; }"
+    declare_dot4 ()
+    declare_shape ()
+
+:= declare_scratch () : () =
+    global "@group(0) @binding(1) var<storage, read_write> fwd_scratch: array<atomic<u32>>;"
+
+:= word (i : u32) : u32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare ()
+            $'fwd_word(!i)' : u32
+        | _ => \ () => failwith "wgsl_forward_grid.word / the input binding exists only on Wgsl"
+
+:= lane () : u32 =
+    run_target \|
+        | Wgsl => \ () => $'spiral_lane' : u32
+        | _ => \ () => failwith "wgsl_forward_grid.lane / exists only on Wgsl"
+
+:= sc (i : u32) : f32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_scratch ()
+            $'bitcast<f32>(atomicLoad(&fwd_scratch[!i]))' : f32
+        | _ => \ () => failwith "wgsl_forward_grid.sc / the scratch binding exists only on Wgsl"
+
+:= sc_set (i : u32) (v : f32) : () =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_scratch ()
+            $'atomicStore(&fwd_scratch[!i], bitcast<u32>(!v))' : ()
+        | _ => \ () => failwith "wgsl_forward_grid.sc_set / Wgsl only"
+
+:= barrier () : () =
+    run_target \|
+        | Wgsl => \ () =>
+            $'storageBarrier()' : ()
+            $'workgroupBarrier()' : ()
+        | _ => \ () => failwith "wgsl_forward_grid.barrier / exists only on Wgsl"
+
+:= declare_sync () : () =
+    global "@group(0) @binding(4) var<storage, read_write> fwd_sync: array<atomic<u32>>;"
+    global "override GRID_GROUPS: u32 = 84u;"
+
+:= groups () : u32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_sync ()
+            $'GRID_GROUPS' : u32
+        | _ => \ () => failwith "wgsl_forward_grid.groups / exists only on Wgsl"
+
+:= lanes_total () : u32 = groups () * 64u32
+
+:= sync_load (i : u32) : u32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_sync ()
+            $'atomicLoad(&fwd_sync[!i])' : u32
+        | _ => \ () => failwith "wgsl_forward_grid.sync_load / exists only on Wgsl"
+
+:= sync_store (i : u32) (v : u32) : () =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_sync ()
+            $'atomicStore(&fwd_sync[!i], !v)' : ()
+        | _ => \ () => failwith "wgsl_forward_grid.sync_store / exists only on Wgsl"
+
+:= sync_arrive () : u32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_sync ()
+            $'atomicAdd(&fwd_sync[0], 1u)' : u32
+        | _ => \ () => failwith "wgsl_forward_grid.sync_arrive / exists only on Wgsl"
+
+:= spin_cap () : u32 = 20000000u32
+
+:~ ^ spin (generation : u32) (n : u32) : () =
+    ? sync_load 1u32 >= generation
+    ?> ()
+    |: ? n > spin_cap () ?> sync_store 2u32 1u32 |: spin generation (n + 1u32)
+
+:= arrive (generation : u32) : () =
+    ? sync_arrive () + 1u32 = groups () * generation ?> sync_store 1u32 generation |: spin generation 0u32
+
+:= grid_sync (local : u32) (generation : u32) : () =
+    barrier ()
+    ? local = 0u32 ?> arrive generation |: ()
+    barrier ()
+
+:= declare_x () : () =
+    global "var<workgroup> fwd_x: array<f32, 2048>;"
+
+:= x_get (i : u32) : f32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_x ()
+            $'fwd_x[!i]' : f32
+        | _ => \ () => failwith "wgsl_forward_grid.x_get / workgroup memory exists only on Wgsl"
+
+:= x_set (i : u32) (v : f32) : () =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_x ()
+            $'fwd_x[!i] = !v' : ()
+        | _ => \ () => failwith "wgsl_forward_grid.x_set / workgroup memory exists only on Wgsl"
+
+:~ ^ stage_x (g : u32) (src : u32) (n : u32) (j : u32) : () =
+    ? j < n ?>
+        x_set j (sc (g + src + j))
+        stage_x g src n (j + 64u32)
+
+:= red_get (i : u32) : f32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_red ()
+            $'fwd_red[!i]' : f32
+        | _ => \ () => failwith "wgsl_forward_grid.red_get / workgroup memory exists only on Wgsl"
+
+:= red_set (i : u32) (v : f32) : () =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_red ()
+            $'fwd_red[!i] = !v' : ()
+        | _ => \ () => failwith "wgsl_forward_grid.red_set / workgroup memory exists only on Wgsl"
+
+:= uniform_pass (p : u32) : u32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_pass ()
+            $'fwd_pass = !p' : ()
+            $'workgroupUniformLoad(&fwd_pass)' : u32
+        | _ => \ () => failwith "wgsl_forward_grid.uniform_pass / Wgsl only"
+
+:= float_word (i : u32) : f32 = convert::f32_of_bits (word i)
+
+:= dim () : u32 = ($'SHAPE_DIM' : u32)
+
+:= hidden () : u32 = ($'SHAPE_HIDDEN' : u32)
+
+:= layers () : u32 = ($'SHAPE_LAYERS' : u32)
+
+:= hs () : u32 = dim () / ($'SHAPE_HEADS' : u32)
+
+:= kv_dim () : u32 = dim () * ($'SHAPE_KV_HEADS' : u32) / ($'SHAPE_HEADS' : u32)
+
+:= kv_mul () : u32 = ($'SHAPE_HEADS' : u32) / ($'SHAPE_KV_HEADS' : u32)
+
+:= vocab () : u32 = ($'SHAPE_VOCAB' : u32)
+
+:= rms_base () : u32 = 7u32 + vocab () * dim ()
+
+:= wq_base () : u32 = rms_base () + layers () * dim ()
+
+:= wk_base () : u32 = wq_base () + layers () * dim () * dim ()
+
+:= wv_base () : u32 = wk_base () + layers () * dim () * kv_dim ()
+
+:= wo_base () : u32 = wv_base () + layers () * dim () * kv_dim ()
+
+:= ffn_rms_base () : u32 = wo_base () + layers () * dim () * dim ()
+
+:= w1_base () : u32 = ffn_rms_base () + layers () * dim ()
+
+:= w2_base () : u32 = w1_base () + layers () * dim () * hidden ()
+
+:= w3_base () : u32 = w2_base () + layers () * dim () * hidden ()
+
+:= final_rms_base () : u32 = w3_base () + layers () * dim () * hidden ()
+
+:= rope_base () : u32 = final_rms_base () + dim () + ($'SHAPE_SEQ' : u32) * hs ()
+
+:= xb_at () : u32 = dim ()
+
+:= q_at () : u32 = 2u32 * dim ()
+
+:= hb_at () : u32 = 3u32 * dim ()
+
+:= logits_at () : u32 = 3u32 * dim () + hidden ()
+
+:= saved_at () : u32 = logits_at () + vocab ()
+
+:= saved_count () : u32 = ? vocab () < 512u32 ?> vocab () |: 512u32
+
+:= toks_at () : u32 = saved_at () + saved_count ()
+
+:= kc_at () : u32 = toks_at () + steps ()
+
+:= vc_at () : u32 = kc_at () + layers () * steps () * kv_dim ()
+
+:= region () : u32 = vc_at () + layers () * steps () * kv_dim ()
+
+:= att_at () : u32 = region ()
+
+:= am_at () : u32 = att_at () + ($'SHAPE_HEADS' : u32) * steps ()
+
+:= chunk_count () : u32 = (vocab () + chunk_rows () - 1u32) / chunk_rows ()
+
+:= cache_row (layer : u32) (t : u32) : u32 = (layer * steps () + t) * kv_dim ()
+
+:~ sum_squares (g : u32) (j : u32) (acc : f32) : f32 =
+    ? j = dim ()
+    ?> acc
+    |:
+        := v = x_get j
+        sum_squares g (j + 1u32) (fused v v acc)
+
+:~ norm_row (g : u32) (gain : u32) (j : u32) : f32 =
+    := shifted = sum_squares g 0u32 0f32 / conv (dim ()) + 0.00001f32
+    := inv = 1f32 / $'sqrt(!shifted)' : f32
+    float_word (gain + j) * (inv * x_get j)
+
+:~ ^ scale_staged (gain : u32) (inv : f32) (j : u32) : () =
+    ? j < dim () ?>
+        x_set j (float_word (gain + j) * (inv * x_get j))
+        scale_staged gain inv (j + 64u32)
+
+:= normalize_staged (g : u32) (gain : u32) (local : u32) : () =
+    := shifted = sum_squares g 0u32 0f32 / conv (dim ()) + 0.00001f32
+    := inv = 1f32 / $'sqrt(!shifted)' : f32
+    barrier ()
+    scale_staged gain inv local
+    barrier ()
+
+:= quad_x (j : u32) : f32 * f32 * f32 * f32 = x_get j, x_get (j + 1u32), x_get (j + 2u32), x_get (j + 3u32)
+
+:= dot4 (q : u32) (j : u32) (y : f32) : f32 =
+    := x0, x1, x2, x3 = quad_x j
+    run_target \|
+        | Wgsl => \ () =>
+            declare ()
+            $'fwd_dot4(!q, !x0, !x1, !x2, !x3, !y)' : f32
+        | _ => \ () => failwith "wgsl_forward_grid.dot4 / Wgsl only"
+
+:= quad_of (base : u32) (row : u32) (n : u32) : u32 = (base + row * n + 1u32) / 4u32
+
+:~ dot (g : u32) (base : u32) (row : u32) (n : u32) (src : u32) (j : u32) (acc : f32) : f32 =
+    ? j >= n
+    ?> acc
+    |: dot g base row n src (j + 4u32) (dot4 (quad_of base row n + j / 4u32) j acc)
+
+:~ strided (g : u32) (base : u32) (row : u32) (n : u32) (src : u32) (c : u32) (acc : f32) : f32 =
+    ? 4u32 * c >= n
+    ?> acc
+    |: strided g base row n src (c + 64u32) (dot4 (quad_of base row n + c) (4u32 * c) acc)
+
+:~ tree (local : u32) (half : u32) : () =
+    ? half = 0u32
+    ?> ()
+    |:
+        ? local < half ?> red_set local (red_get local + red_get (local + half)) |: ()
+        barrier ()
+        tree local (half / 2u32)
+
+:= tree_sum (local : u32) (part : f32) : f32 =
+    red_set local part
+    barrier ()
+    tree local 32u32
+    := total = red_get 0u32
+    barrier ()
+    total
+
+:= tiled_dot (g : u32) (base : u32) (row : u32) (rows : u32) (n : u32) (src : u32) (local : u32) : f32 =
+    tree_sum local (? row < rows ?> strided g base row n src local 0f32 |: 0f32)
+
+:= wo_tile (g : u32) (layer : u32) (row : u32) (local : u32) (d : u32) : () =
+    := t = tiled_dot g (wo_base () + layer * d * d) row d d (xb_at ()) local
+    ? local = 0u32 && row < d ?> sc_set (g + row) (sc (g + row) + t) |: ()
+
+:= up_tile (g : u32) (base : u32) (layer : u32) (row : u32) (local : u32) (d : u32) (h : u32) : f32 =
+    tiled_dot g (base + layer * d * h) row h d (xb_at ()) local
+
+:= hb_write (g : u32) (row : u32) (local : u32) (h : u32) (h1 : f32) (h3 : f32) (sigmoid_denominator : f32) : () =
+    ? local = 0u32 && row < h ?> sc_set (g + hb_at () + row) (h1 * (1f32 / sigmoid_denominator) * h3) |: ()
+
+:= gate_tile (g : u32) (layer : u32) (row : u32) (local : u32) (d : u32) (h : u32) : () =
+    := h1 = up_tile g (w1_base ()) layer row local d h
+    := h3 = up_tile g (w3_base ()) layer row local d h
+    hb_write g row local h h1 h3 (gate_of h1)
+
+:= down_tile (g : u32) (layer : u32) (row : u32) (local : u32) (d : u32) (h : u32) : () =
+    := t = tiled_dot g (w2_base () + layer * d * h) row d h (hb_at ()) local
+    ? local = 0u32 && row < d ?> sc_set (g + row) (sc (g + row) + t) |: ()
+
+:= ffn_tile (g : u32) (stage : u32) (layer : u32) (row : u32) (local : u32) (d : u32) (h : u32) : () =
+    ? stage = 5u32 ?> gate_tile g layer row local d h |: down_tile g layer row local d h
+
+:= tiled_stage (g : u32) (stage : u32) (layer : u32) (row : u32) (local : u32) : () =
+    := d = dim ()
+    := h = hidden ()
+    ? stage = 3u32 ?> wo_tile g layer row local d |: ffn_tile g stage layer row local d h
+
+:= classify_write (g : u32) (pos : u32) (row : u32) (local : u32) (t : f32) : () =
+    ? local = 0u32 && row < vocab () ?> sc_set (g + logits_at () + row) t |: ()
+    ? local = 0u32 && pos = 0u32 && row < saved_count () ?> sc_set (g + saved_at () + row) t |: ()
+
+:= tiled_classify (g : u32) (pos : u32) (row : u32) (local : u32) : () =
+    := t = tiled_dot g 7u32 row (vocab ()) (dim ()) (xb_at ()) local
+    classify_write g pos row local t
+
+:= declare_red4 () : () =
+    global "var<workgroup> fwd_red4: array<f32, 256>;"
+
+:= red4_get (i : u32) : f32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_red4 ()
+            $'fwd_red4[!i]' : f32
+        | _ => \ () => failwith "wgsl_forward_grid.red4_get / workgroup memory exists only on Wgsl"
+
+:= red4_set (i : u32) (v : f32) : () =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_red4 ()
+            $'fwd_red4[!i] = !v' : ()
+        | _ => \ () => failwith "wgsl_forward_grid.red4_set / workgroup memory exists only on Wgsl"
+
+:= fold4_at (at : u32) (half : u32) : () = red4_set at (red4_get at + red4_get (at + half))
+
+:= fold4_all (local : u32) (half : u32) : () =
+    fold4_at local half
+    fold4_at (local + 64u32) half
+    fold4_at (local + 128u32) half
+    fold4_at (local + 192u32) half
+
+:~ tree4 (local : u32) (half : u32) : () =
+    ? half = 0u32
+    ?> ()
+    |:
+        ? local < half ?> fold4_all local half |: ()
+        barrier ()
+        tree4 local (half / 2u32)
+
+:= row_part (g : u32) (base : u32) (row : u32) (rows : u32) (n : u32) (local : u32) : f32 =
+    ? row < rows ?> strided g base row n 0u32 local 0f32 |: 0f32
+
+:= fill_low2 (g : u32) (b0 : u32) (r0 : u32) (st : u32) (m : u32) (n : u32) (lo : u32) : () =
+    red4_set lo (row_part g b0 r0 m n lo)
+    red4_set (lo + 64u32) (row_part g b0 (r0 + st) m n lo)
+
+:= fill_high2 (g : u32) (b0 : u32) (r0 : u32) (st : u32) (m : u32) (n : u32) (lo : u32) : () =
+    red4_set (lo + 128u32) (row_part g b0 (r0 + 2u32 * st) m n lo)
+    red4_set (lo + 192u32) (row_part g b0 (r0 + 3u32 * st) m n lo)
+
+:= fill_rows4 (g : u32) (b0 : u32) (r0 : u32) (st : u32) (m : u32) (n : u32) (lo : u32) : () =
+    fill_low2 g b0 r0 st m n lo
+    fill_high2 g b0 r0 st m n lo
+
+:= read4 () : f32 * f32 * f32 * f32 = red4_get 0u32, red4_get 64u32, red4_get 128u32, red4_get 192u32
+
+:= dot_rows4 (g : u32) (b0 : u32) (r0 : u32) (st : u32) (m : u32) (n : u32) (lo : u32) : f32 * f32 * f32 * f32 =
+    fill_rows4 g b0 r0 st m n lo
+    barrier ()
+    tree4 lo 32u32
+    := t0, t1, t2, t3 = read4 ()
+    barrier ()
+    t0, t1, t2, t3
+
+:= add_row (g : u32) (local : u32) (row : u32) (rows : u32) (t : f32) : () =
+    ? local = 0u32 && row < rows ?> sc_set (g + row) (sc (g + row) + t) |: ()
+
+:= gate_row (g : u32) (local : u32) (row : u32) (h1 : f32) (h3 : f32) : () =
+    := sigmoid_denominator = 1f32 + $'exp(-!h1)' : f32
+    ? local = 0u32 && row < hidden () ?> sc_set (g + hb_at () + row) (h1 * (1f32 / sigmoid_denominator) * h3) |: ()
+
+:= up4 (g : u32) (b0 : u32) (ly : u32) (r0 : u32) (lo : u32) (d : u32) (h : u32) : f32 * f32 * f32 * f32 =
+    dot_rows4 g (b0 + ly * d * h) r0 (groups ()) h d lo
+
+:= gate_low (g : u32) (lo : u32) (r0 : u32) (st : u32) (a : f32 * f32 * f32 * f32) (b : f32 * f32 * f32 * f32) : () =
+    := a0, a1, _, _ = a
+    := b0, b1, _, _ = b
+    gate_row g lo r0 a0 b0
+    gate_row g lo (r0 + st) a1 b1
+
+:= gate_high (g : u32) (lo : u32) (r0 : u32) (st : u32) (a : f32 * f32 * f32 * f32) (b : f32 * f32 * f32 * f32) : () =
+    := _, _, a2, a3 = a
+    := _, _, b2, b3 = b
+    gate_row g lo (r0 + 2u32 * st) a2 b2
+    gate_row g lo (r0 + 3u32 * st) a3 b3
+
+:= gate_write4 (g : u32) (lo : u32) (r0 : u32) (st : u32) (a : f32 * f32 * f32 * f32) (b : f32 * f32 * f32 * f32) : () =
+    gate_low g lo r0 st a b
+    gate_high g lo r0 st a b
+
+:= gate_rows4 (g : u32) (layer : u32) (r0 : u32) (local : u32) (d : u32) (h : u32) (step : u32) : () =
+    := a = up4 g (w1_base ()) layer r0 local d h
+    := b = up4 g (w3_base ()) layer r0 local d h
+    gate_write4 g local r0 step a b
+
+:= add_rows4 (g : u32) (lo : u32) (r0 : u32) (st : u32) (d : u32) (t : f32 * f32 * f32 * f32) : () =
+    := t0, t1, t2, t3 = t
+    add_row g lo r0 d t0
+    add_row g lo (r0 + st) d t1
+    add_row g lo (r0 + 2u32 * st) d t2
+    add_row g lo (r0 + 3u32 * st) d t3
+
+:= out_rows4 (g : u32) (sg : u32) (ly : u32) (r0 : u32) (lo : u32) (d : u32) (h : u32) (st : u32) : () =
+    := b0, n = ? sg = 3u32 ?> wo_base () + ly * d * d, d |: w2_base () + ly * d * h, h
+    := t = dot_rows4 g b0 r0 (groups ()) d n lo
+    add_rows4 g lo r0 st d t
+
+:= tiled_stage4 (g : u32) (stage : u32) (layer : u32) (r0 : u32) (local : u32) : () =
+    := d = dim ()
+    := h = hidden ()
+    := step = groups ()
+    ? stage = 5u32 ?> gate_rows4 g layer r0 local d h step |: out_rows4 g stage layer r0 local d h step
+
+:= rope_pair (pos : u32) (even : u32) (v0 : f32) (v1 : f32) : f32 * f32 =
+    := at = rope_base () + pos * dim () + even
+    := c = float_word at
+    := sn = float_word (at + 1u32)
+    ($'fma(!v0, !c, -(!v1 * !sn))' : f32), ($'fma(!v0, !sn, !v1 * !c)' : f32)
+
+:= set4 (at : u32) (a0 : f32) (a1 : f32) (a2 : f32) (a3 : f32) : () =
+    sc_set at a0
+    sc_set (at + 1u32) a1
+    sc_set (at + 2u32) a2
+    sc_set (at + 3u32) a3
+
+:= qkv_base (layer : u32) (in_q : bool) (in_k : bool) (d : u32) (kv : u32) : u32 =
+    ? in_q ?> wq_base () + layer * d * d |: ? in_k ?> wk_base () + layer * d * kv |: wv_base () + layer * d * kv
+
+:= qk_addr (g : u32) (ly : u32) (p : u32) (r : u32) (in_q : bool) : u32 =
+    ? in_q
+    ?> g + q_at () + r
+    |: g + kc_at () + cache_row ly p + r
+
+:= roped_store (g : u32) (ly : u32) (p : u32) (r : u32) (in_q : bool) (t : f32 * f32 * f32 * f32) : () =
+    := t0, t1, t2, t3 = t
+    := a0, a1 = rope_pair p r t0 t1
+    := a2, a3 = rope_pair p (r + 2u32) t2 t3
+    set4 (qk_addr g ly p r in_q) a0 a1 a2 a3
+
+:= value_store (g : u32) (ly : u32) (p : u32) (rel : u32) (t : f32 * f32 * f32 * f32) : () =
+    := t0, t1, t2, t3 = t
+    set4 (g + vc_at () + cache_row ly p + rel) t0 t1 t2 t3
+
+:= qkv_store (g : u32) (ly : u32) (p : u32) (rel : u32) (in_q : bool) (in_k : bool) (t : f32 * f32 * f32 * f32) : () =
+    ? in_q || in_k ?> roped_store g ly p rel in_q t |: value_store g ly p rel t
+
+:= rel_rows (r0 : u32) (in_q : bool) (in_k : bool) (d : u32) (kv : u32) : u32 * u32 =
+    := rel = ? in_q ?> r0 |: ? in_k ?> r0 - d |: r0 - d - kv
+    := rows = ? in_q ?> d |: kv
+    rel, rows
+
+:= qkv_finish (g : u32) (ly : u32) (p : u32) (lo : u32) (d : u32) (at : u32 * u32 * u32) (kind : bool * bool) : () =
+    := b0, r, m = at
+    := in_q, in_k = kind
+    := t = dot_rows4 g b0 r 1u32 m d lo
+    ? lo = 0u32 && r < m ?> qkv_store g ly p r in_q in_k t |: ()
+
+:= qkv_plan (ly : u32) (r0 : u32) (d : u32) (kv : u32) : (u32 * u32 * u32) * (bool * bool) =
+    := in_q, in_k = r0 < d, r0 >= d && r0 < d + kv
+    := b0 = qkv_base ly in_q in_k d kv
+    := rel, m = rel_rows r0 in_q in_k d kv
+    (b0, rel, m), (in_q, in_k)
+
+:= qkv_block (g : u32) (ly : u32) (p : u32) (blk : u32) (lo : u32) : () =
+    := d = dim ()
+    := kv = kv_dim ()
+    := at, kind = qkv_plan ly (4u32 * blk) d kv
+    qkv_finish g ly p lo d at kind
+
+:~ ^ qkv_blocks (g : u32) (layer : u32) (pos : u32) (wg : u32) (local : u32) (k : u32) (kmax : u32) : () =
+    ? k < kmax ?>
+        qkv_block g layer pos (wg + k * groups ()) local
+        qkv_blocks g layer pos wg local (k + 1u32) kmax
+
+:= class_part (g : u32) (row : u32) (local : u32) : f32 =
+    ? row < vocab () ?> strided g 7u32 row (dim ()) (xb_at ()) local 0f32 |: 0f32
+
+:= write_logit (g : u32) (pos : u32) (row : u32) (t : f32) : () =
+    ? row < vocab () ?> sc_set (g + logits_at () + row) t |: ()
+    ? pos = 0u32 && row < saved_count () ?> sc_set (g + saved_at () + row) t |: ()
+
+:= class_low2 (g : u32) (r0 : u32) (st : u32) (lo : u32) : () =
+    red4_set lo (class_part g r0 lo)
+    red4_set (lo + 64u32) (class_part g (r0 + st) lo)
+
+:= class_high2 (g : u32) (r0 : u32) (st : u32) (lo : u32) : () =
+    red4_set (lo + 128u32) (class_part g (r0 + 2u32 * st) lo)
+    red4_set (lo + 192u32) (class_part g (r0 + 3u32 * st) lo)
+
+:= class_fill4 (g : u32) (r0 : u32) (step : u32) (local : u32) : () =
+    class_low2 g r0 step local
+    class_high2 g r0 step local
+
+:= class_write4 (g : u32) (p : u32) (r0 : u32) (step : u32) : () =
+    write_logit g p r0 (red4_get 0u32)
+    write_logit g p (r0 + step) (red4_get 64u32)
+    write_logit g p (r0 + 2u32 * step) (red4_get 128u32)
+    write_logit g p (r0 + 3u32 * step) (red4_get 192u32)
+
+:= classify4 (g : u32) (pos : u32) (r0 : u32) (local : u32) : () =
+    := step = groups ()
+    class_fill4 g r0 step local
+    barrier ()
+    tree4 local 32u32
+    ? local = 0u32 ?> class_write4 g pos r0 step |: ()
+    barrier ()
+
+:~ ^ classify4_rows (g : u32) (pos : u32) (wg : u32) (local : u32) (k : u32) (kmax : u32) : () =
+    ? k < kmax ?>
+        classify4 g pos (wg + 4u32 * k * groups ()) local
+        classify4_rows g pos wg local (k + 1u32) kmax
+
+:= rope_angle (pos : u32) (even : u32) : f32 * f32 =
+    := at = rope_base () + pos * dim () + even
+    := c = float_word at
+    := sn = float_word (at + 1u32)
+    c, sn
+
+:= rope_turn (v0 : f32) (v1 : f32) (c : f32) (sn : f32) (first : bool) : f32 =
+    ? first ?> $'fma(!v0, !c, -(!v1 * !sn))' : f32 |: $'fma(!v0, !sn, !v1 * !c)' : f32
+
+:= row_proj (g : u32) (base : u32) (row : u32) : f32 = dot g base row (dim ()) (xb_at ()) 0u32 0f32
+
+:~ roped (g : u32) (base : u32) (pos : u32) (r : u32) : f32 =
+    := even = r - r % 2u32
+    := c, sn = rope_angle pos even
+    := v0 = row_proj g base even
+    := v1 = row_proj g base (even + 1u32)
+    rope_turn v0 v1 c sn (r = even)
+
+:= score_end (acc : f32) : f32 =
+    := width = conv (hs ()) : f32
+    acc / $'sqrt(!width)' : f32
+
+:= score_term (g : u32) (layer : u32) (head : u32) (t : u32) (j : u32) (acc : f32) : f32 =
+    := q = sc (g + q_at () + head * hs () + j)
+    fused q (sc (g + kc_at () + cache_row layer t + head / kv_mul () * hs () + j)) acc
+
+:~ score (g : u32) (layer : u32) (head : u32) (t : u32) (j : u32) (acc : f32) : f32 =
+    ? j = hs () ?> score_end acc |: score g layer head t (j + 1u32) (score_term g layer head t j acc)
+
+:~ max_score (g : u32) (layer : u32) (head : u32) (pos : u32) (t : u32) (m : f32) : f32 =
+    ? t > pos
+    ?> m
+    |:
+        := v = sc (g + att_at () + head * steps () + t)
+        max_score g layer head pos (t + 1u32) (? v > m ?> v |: m)
+
+:= exp_of (g : u32) (head : u32) (mx : f32) (t : u32) : f32 =
+    := v = sc (g + att_at () + head * steps () + t)
+    $'exp(!v - !mx)' : f32
+
+:~ exp_sum (g : u32) (layer : u32) (head : u32) (pos : u32) (mx : f32) (t : u32) (acc : f32) : f32 =
+    ? t > pos
+    ?> acc
+    |:
+        := e = exp_of g head mx t
+        exp_sum g layer head pos mx (t + 1u32) (acc + e)
+
+:= mixed (g : u32) (layer : u32) (t : u32) (col : u32) (a : f32) (acc : f32) : f32 =
+    fused a (sc (g + vc_at () + cache_row layer t + col)) acc
+
+:~ mix (g : u32) (ly : u32) (head : u32) (pos : u32) (mx : f32) (sum : f32) (col : u32) (t : u32) (acc : f32) : f32 =
+    ? t > pos
+    ?> acc
+    |:
+        := a = exp_of g head mx t / sum
+        mix g ly head pos mx sum col (t + 1u32) (mixed g ly t col a acc)
+
+:= value_row (g : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    sc_set
+        (g + vc_at () + cache_row layer pos + (i - d - kv))
+        (dot g (wv_base () + layer * d * kv) (i - d - kv) d (xb_at ()) 0u32 0f32)
+
+:= key_row (g : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    sc_set (g + kc_at () + cache_row layer pos + (i - d)) (roped g (wk_base () + layer * d * kv) pos (i - d))
+
+:= qkv_row (g : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    ? i < d
+    ?> sc_set (g + q_at () + i) (roped g (wq_base () + layer * d * d) pos i)
+    |: ? i < d + kv ?> key_row g layer pos i d kv |: value_row g layer pos i d kv
+
+:= head_max (g : u32) (layer : u32) (head : u32) (pos : u32) : f32 =
+    max_score g layer head pos 1u32 (sc (g + att_at () + head * steps ()))
+
+:= head_mix (g : u32) (layer : u32) (head : u32) (pos : u32) (mx : f32) (col : u32) : f32 =
+    mix g layer head pos mx (exp_sum g layer head pos mx 0u32 0f32) col 0u32 0f32
+
+:= attn_row (g : u32) (layer : u32) (pos : u32) (i : u32) : () =
+    := head = i / hs ()
+    := col = head / kv_mul () * hs () + i % hs ()
+    := mx = head_max g layer head pos
+    sc_set (g + xb_at () + i) (head_mix g layer head pos mx col)
+
+:= up_dot (g : u32) (base : u32) (layer : u32) (i : u32) (d : u32) : f32 =
+    dot g (base + layer * d * hidden ()) i d (xb_at ()) 0u32 0f32
+
+:= gated_row (g : u32) (layer : u32) (i : u32) (d : u32) : () =
+    := h1 = up_dot g (w1_base ()) layer i d
+    := h3 = up_dot g (w3_base ()) layer i d
+    := sigmoid_denominator = 1f32 + $'exp(-!h1)' : f32
+    sc_set (g + hb_at () + i) (h1 * (1f32 / sigmoid_denominator) * h3)
+
+:= down_row (g : u32) (layer : u32) (i : u32) (d : u32) : () =
+    sc_set (g + i) (sc (g + i) + dot g (w2_base () + layer * d * hidden ()) i (hidden ()) (hb_at ()) 0u32 0f32)
+
+:= final_row (g : u32) (stage : u32) (i : u32) (d : u32) : () =
+    ? stage = 7u32
+    ?> sc_set (g + xb_at () + i) (norm_row g (final_rms_base ()) i)
+    |: sc_set (g + logits_at () + i) (dot g 7u32 i d (xb_at ()) 0u32 0f32)
+
+:= late_row (g : u32) (stage : u32) (layer : u32) (i : u32) (d : u32) : () =
+    ? stage = 6u32 ?> down_row g layer i d |: final_row g stage i d
+
+:= ffn_row (g : u32) (stage : u32) (layer : u32) (i : u32) (d : u32) : () =
+    ? stage = 4u32
+    ?> sc_set (g + xb_at () + i) (norm_row g (ffn_rms_base () + layer * d) i)
+    |: ? stage = 5u32 ?> gated_row g layer i d |: late_row g stage layer i d
+
+:= mid_row (g : u32) (stage : u32) (layer : u32) (i : u32) (d : u32) : () =
+    ? stage = 3u32
+    ?> sc_set (g + i) (sc (g + i) + dot g (wo_base () + layer * d * d) i d (xb_at ()) 0u32 0f32)
+    |: ffn_row g stage layer i d
+
+:= early_row (g : u32) (stage : u32) (layer : u32) (pos : u32) (i : u32) (d : u32) (kv : u32) : () =
+    ? stage = 1u32
+    ?> qkv_row g layer pos i d kv
+    |:
+        ? stage = 2u32
+        ?> attn_row g layer pos i
+        |: mid_row g stage layer i d
+
+:~ stage_row (g : u32) (stage : u32) (layer : u32) (pos : u32) (i : u32) : () =
+    := d = dim ()
+    := kv = kv_dim ()
+    ? stage = 0u32
+    ?> sc_set (g + xb_at () + i) (norm_row g (rms_base () + layer * d) i)
+    |: early_row g stage layer pos i d kv
+
+:~ argmax_range (g : u32) (i : u32) (hi : u32) (best : u32) : u32 =
+    ? i >= hi
+    ?> best
+    |: argmax_range g (i + 1u32) hi (? sc (g + logits_at () + i) > sc (g + logits_at () + best) ?> i |: best)
+
+:~ reduce_chunks (g : u32) (c : u32) (best : u32) : u32 =
+    ? c >= chunk_count ()
+    ?> best
+    |: reduce_chunks g (c + 1u32) (? sc (g + am_at () + 2u32 * c) > sc (g + am_at () + 2u32 * best) ?> c |: best)
+
+:= chunk_best (g : u32) (lo : u32) : u32 =
+    := upto = lo + chunk_rows ()
+    := hi = ? upto < vocab () ?> upto |: vocab ()
+    argmax_range g (lo + 1u32) hi lo
+
+:= chunk_lane (g : u32) (c : u32) : () =
+    := b = chunk_best g (c * chunk_rows ())
+    sc_set (g + am_at () + 2u32 * c) (sc (g + logits_at () + b))
+    sc_set (g + am_at () + 2u32 * c + 1u32) (conv b : f32)
+
+:= score_lane (g : u32) (layer : u32) (pos : u32) (l : u32) : () =
+    := head = l / (pos + 1u32)
+    := t = l % (pos + 1u32)
+    sc_set (g + att_at () + head * steps () + t) (score g layer head t 0u32 0f32)
+
+:= raw_word (i : u32) : u32 =
+    run_target \|
+        | Wgsl => \ () =>
+            declare_scratch ()
+            $'atomicLoad(&fwd_scratch[!i])' : u32
+        | _ => \ () => failwith "wgsl_forward_grid.raw_word / the scratch binding exists only on Wgsl"
+
+:= per_token () : u32 = layers () * 6u32 + 4u32
+
+:= token_at (g : u32) (pos : u32) : u32 = ? pos = 0u32 ?> 1u32 |: (conv (sc (g + toks_at () + pos - 1u32)) : u32)
+
+:= stage_size (stage : u32) : u32 =
+    ? stage = 1u32
+    ?> dim () + 2u32 * kv_dim ()
+    |:
+        ? stage = 5u32
+        ?> hidden ()
+        |: dim ()
+
+:= classify_lane (g : u32) (pos : u32) (l : u32) : () =
+    stage_row g 8u32 0u32 pos l
+    ? pos = 0u32 && l < saved_count () ?> sc_set (g + saved_at () + l) (sc (g + logits_at () + l)) |: ()
+
+:~ ^ rows_strided (g : u32) (stage : u32) (layer : u32) (pos : u32) (i : u32) (n : u32) : () =
+    ? i < n ?>
+        stage_row g stage layer pos i
+        rows_strided g stage layer pos (i + lanes_total ()) n
+
+:= tiled_rows_of (stage : u32) : u32 = ? stage = 5u32 ?> hidden () |: dim ()
+
+:= rounds_of (rows : u32) : u32 = (rows + groups () - 1u32) / groups ()
+
+:~ ^ tiled_rows4 (g : u32) (stage : u32) (layer : u32) (wg : u32) (local : u32) (k : u32) (kmax : u32) : () =
+    ? k < kmax ?>
+        tiled_stage4 g stage layer (wg + 4u32 * k * groups ()) local
+        tiled_rows4 g stage layer wg local (k + 1u32) kmax
+
+:~ ^ tiled_rows (g : u32) (stage : u32) (layer : u32) (wg : u32) (local : u32) (k : u32) (kmax : u32) : () =
+    ? k < kmax ?>
+        tiled_stage g stage layer (wg + k * groups ()) local
+        tiled_rows g stage layer wg local (k + 1u32) kmax
+
+:= rounds4_of (rows : u32) : u32 = (rows + 4u32 * groups () - 1u32) / (4u32 * groups ())
+
+:= tiled_any (g : u32) (stage : u32) (layer : u32) (wg : u32) (local : u32) : () =
+    := rows = tiled_rows_of stage
+    ? rows > groups ()
+    ?> tiled_rows4 g stage layer wg local 0u32 (rounds4_of rows)
+    |: tiled_rows g stage layer wg local 0u32 (rounds_of rows)
+
+:~ ^ classify_rows (g : u32) (pos : u32) (wg : u32) (local : u32) (k : u32) (kmax : u32) : () =
+    ? k < kmax ?>
+        tiled_classify g pos (wg + k * groups ()) local
+        classify_rows g pos wg local (k + 1u32) kmax
+
+:= embed_lane (g : u32) (pos : u32) (l : u32) : () =
+    ? l < dim () ?> sc_set (g + l) (float_word (7u32 + token_at g pos * dim () + l)) |: ()
+
+:= stage_of (sub : u32) : u32 = ? sub = 0u32 ?> 1u32 |: ? sub < 4u32 ?> sub |: sub + 1u32
+
+:= stage_src (stage : u32) : u32 = ? stage = 6u32 ?> hb_at () |: ? stage = 5u32 ?> 0u32 |: xb_at ()
+
+:= stage_len (stage : u32) : u32 = ? stage = 6u32 ?> hidden () |: dim ()
+
+:= tiled_pass (g : u32) (stage : u32) (ly : u32) (wg : u32) (lo : u32) : () =
+    stage_x g (stage_src stage) (stage_len stage) lo
+    barrier ()
+    ? stage = 5u32 ?> normalize_staged g (ffn_rms_base () + ly * dim ()) lo |: ()
+    tiled_any g stage ly wg lo
+
+:= qkv_count () : u32 = ((dim () + 2u32 * kv_dim ()) / 4u32 + groups () - 1u32) / groups ()
+
+:= qkv_pass (g : u32) (layer : u32) (pos : u32) (wg : u32) (local : u32) : () =
+    normalize_staged g (rms_base () + layer * dim ()) local
+    qkv_blocks g layer pos wg local 0u32 (qkv_count ())
+
+:= row_pass (g : u32) (stage : u32) (layer : u32) (pos : u32) (wg : u32) (local : u32) (l : u32) : () =
+    stage_x g 0u32 (dim ()) local
+    barrier ()
+    ? stage = 1u32 ?> qkv_pass g layer pos wg local |: rows_strided g stage layer pos l (stage_size stage)
+
+:= sub_pass (g : u32) (stage : u32) (layer : u32) (pos : u32) (wg : u32) (local : u32) (l : u32) : () =
+    ? stage = 3u32 || stage = 5u32 || stage = 6u32
+    ?> tiled_pass g stage layer wg local
+    |: row_pass g stage layer pos wg local l
+
+:= score_cut (g : u32) (layer : u32) (pos : u32) (l : u32) : () =
+    ? l < ($'SHAPE_HEADS' : u32) * (pos + 1u32) ?> score_lane g layer pos l |: ()
+
+:= layer_pass (g : u32) (pos : u32) (step : u32) (wg : u32) (local : u32) (l : u32) : () =
+    := layer = (step - 1u32) / 6u32
+    := sub = (step - 1u32) % 6u32
+    ? sub = 1u32 ?> score_cut g layer pos l |: sub_pass g (stage_of sub) layer pos wg local l
+
+:= class_count () : u32 = (vocab () + 4u32 * groups () - 1u32) / (4u32 * groups ())
+
+:= class_pass (g : u32) (pos : u32) (wg : u32) (local : u32) : () =
+    stage_x g 0u32 (dim ()) local
+    barrier ()
+    normalize_staged g (final_rms_base ()) local
+    classify4_rows g pos wg local 0u32 (class_count ())
+
+:= pick_pass (g : u32) (pos : u32) (l : u32) : () =
+    ? l = 0u32 ?> sc_set (g + toks_at () + pos) (sc (g + am_at () + 2u32 * reduce_chunks g 1u32 0u32 + 1u32)) |: ()
+
+:= tail_pass (g : u32) (pos : u32) (step : u32) (last : u32) (wg : u32) (local : u32) (l : u32) : () =
+    ? step = last + 1u32
+    ?> class_pass g pos wg local
+    |: ? step = last + 2u32 ?> (? l < chunk_count () ?> chunk_lane g l |: ()) |: pick_pass g pos l
+
+:= later_pass (g : u32) (pos : u32) (step : u32) (last : u32) (wg : u32) (local : u32) (l : u32) : () =
+    ? step <= last ?> layer_pass g pos step wg local l |: tail_pass g pos step last wg local l
+
+:= run_pass (p : u32) (l : u32) : () =
+    := g = base ()
+    := wg, local = l / 64u32, l % 64u32
+    := pos, step = p / per_token (), p % per_token ()
+    := last = layers () * 6u32
+    ? step = 0u32 ?> embed_lane g pos l |: later_pass g pos step last wg local l
+
+:~ ^ passes (l : u32) (p : u32) : () =
+    ? p < steps () * per_token () ?>
+        run_pass p l
+        grid_sync (l % 64u32) (p + 1u32)
+        passes l (p + 1u32)
+
+:= tok_or_flag (g : u32) (l : u32) : i32 =
+    ? l < saved_count () + steps ()
+    ?> (conv (sc (g + toks_at () + (l - saved_count ()))) : i32)
+    |: ? l = saved_count () + steps () ?> (conv (sync_load 2u32) : i32) |: 0i32
+
+:= main () : i32 =
+    := l = lane ()
+    passes l 0u32
+    := g = base ()
+    ? l < saved_count () ?> bits (sc (g + saved_at () + l)) |: tok_or_flag g l

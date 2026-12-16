@@ -1,0 +1,66 @@
+///- --package .
+:# es_paired_gold static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:== gold_counts = { gains : i32; drops : i32; mine_gold : i64; theirs_gold : i64 }
+
+:= the_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 5701; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 5901; validation_count = 100 }
+
+:= seed_ledger (t : tactic) (seed : u32) : clear_ledger = clear_ledger_of (lanes::spot ()) t seed 1
+
+:= seed_gold (t : tactic) (seed : u32) : i32 = units::value_of (clear_loss (seed_ledger t seed))
+
+:= no_gold () : gold_counts = { gains = 0; drops = 0; mine_gold = 0i64; theirs_gold = 0i64 }
+
+:= gold_counted (g : gold_counts) (mine : i32) (theirs : i32) : gold_counts =
+    := gain, drop = es_paired::win_loss (0 - mine) (0 - theirs)
+    { g ?| gains = g::gains + gain; drops = g::drops + drop }
+
+:= gold_add (g : gold_counts) (mine : i32) (theirs : i32) : gold_counts =
+    := counted = gold_counted g mine theirs
+    { counted ?| mine_gold = g::mine_gold + conv mine; theirs_gold = g::theirs_gold + conv theirs }
+
+:~ ^ gold_from (mine : tactic) (theirs : tactic) (seed : u32) (last : u32) (g : gold_counts) : gold_counts =
+    ? seed > last
+    ?> g
+    |: gold_from mine theirs (seed + 1u32) last (gold_add g (seed_gold mine seed) (seed_gold theirs seed))
+
+:= gold_on (q : es_validated::validated_plan) (mine : tactic) (theirs : tactic) : gold_counts =
+    := first = q::base::heldout_first
+    gold_from mine theirs first (first + conv q::base::heldout_count - 1u32) (no_gold ())
+
+:= gold_text (g : gold_counts) : string =
+    "\t" ++#? g::gains ++# "\t" ++#? g::drops ++# "\t" ++#? g::mine_gold ++# "\t" ++#? g::theirs_gold
+
+:= both_text (q : es_validated::validated_plan) (seed : u32) (p : es_validated::pick) : string =
+    := mine, base = curve::indep p::w, es_paired::student ()
+    es_paired::paired_row seed p::at (es_paired::paired_on q mine base) ++# gold_text (gold_on q mine base)
+
+:= print_both (q : es_validated::validated_plan) (seed : u32) : () =
+    := p, _ = es_validated::search_from q (bc_student::student_weights ()) seed
+    console::write_line (both_text q seed p)
+
+:~ ^ print_seeds (q : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_both q seed
+        print_seeds q (seed + 1u32) last
+
+:= header () : string =
+    "arm\tsearch_seed\tchosen_generation\tms_wins\tms_losses\tcandidate_ms_sum\tstudent_ms_sum"
+    ++# "\tgold_gains\tgold_drops\tcandidate_gold_sum\tstudent_gold_sum"
+
+:= main () : i32 =
+    console::write_line (header ())
+    print_seeds (the_plan ()) 25u32 32u32
+    0i32
+
+///> c
+:# less_gold_lost_is_a_gain =
+    := g = gold_add (gold_add (no_gold ()) (0 - 90) (0 - 100)) (0 - 120) (0 - 100)
+    (g::gains, g::drops, g::mine_gold, g::theirs_gold) |> _assert_eq (1i32, 1i32, 0i64 - 210i64, 0i64 - 200i64)

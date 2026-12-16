@@ -1,0 +1,174 @@
+///- --package .
+:# bench_rows static =
+    :< testing
+
+:< sm'_operators
+
+:== cpu_bench_row =
+    { model : string; threads : i32; round : i32; arm : string; wall_ms : f64; psi_before : f64; psi_after : f64 }
+
+:== gpu_round_row = { model : string; round : i32; arm : string; forward_ms : f64; run_ms : option f64 }
+
+:== roofline_row = { model : string; threads : i32; bytes : f64; bandwidth_gbps : f64; fraction : f64; tokens : f64 }
+
+:| bench =
+    | CpuBench : list cpu_bench_row
+    | GpuRounds : list gpu_round_row
+    | Rooflines : list roofline_row
+
+:= int_of (text : string) : option i32 = convert::try_convert text
+
+:= measured_of (text : string) : option (option f64) =
+    ? text = "NA"
+    ?> Some None
+    |:
+        ?= convert::parse_f64 text ?|
+        | Some v => Some (Some v)
+        | None => None
+
+:= cpu_of (fields : list string) : option cpu_bench_row =
+    ?= fields ?|
+    | model :: threads :: round :: arm :: wall :: before :: after :: [] =>
+        ?= int_of threads, int_of round, convert::parse_f64 wall, convert::parse_f64 before, convert::parse_f64 after ?|
+        | Some t, Some r, Some w, Some b, Some a =>
+            Some { model = model; threads = t; round = r; arm = arm; wall_ms = w; psi_before = b; psi_after = a }
+        | _ => None
+    | _ => None
+
+:= gpu_of (fields : list string) : option gpu_round_row =
+    ?= fields ?|
+    | model :: round :: arm :: forward :: run :: [] =>
+        ?= int_of round, convert::parse_f64 forward, measured_of run ?|
+        | Some r, Some f, Some m => Some { model = model; round = r; arm = arm; forward_ms = f; run_ms = m }
+        | _ => None
+    | _ => None
+
+:= roofline_of (fields : list string) : option roofline_row =
+    ?= fields ?|
+    | model :: threads :: bytes :: bw :: fraction :: tokens :: [] =>
+        ?=
+            int_of threads,
+            convert::parse_f64 bytes,
+            convert::parse_f64 bw,
+            convert::parse_f64 fraction,
+            convert::parse_f64 tokens
+        ?|
+        | Some t, Some b, Some w, Some f, Some n =>
+            Some { model = model; threads = t; bytes = b; bandwidth_gbps = w; fraction = f; tokens = n }
+        | _ => None
+    | _ => None
+
+:= measured_text (x : option f64) : string =
+    ?= x ?|
+    | Some v => "" ++#? v
+    | None => "NA"
+
+:= cpu_cells (r : cpu_bench_row) : list string =
+    [
+        r::model
+        "" ++#? r::threads
+        "" ++#? r::round
+        r::arm
+        "" ++#? r::wall_ms
+        "" ++#? r::psi_before
+        "" ++#? r::psi_after
+    ]
+
+:= gpu_cells (r : gpu_round_row) : list string =
+    [ r::model; "" ++#? r::round; r::arm; "" ++#? r::forward_ms; measured_text r::run_ms ]
+
+:= roofline_cells (r : roofline_row) : list string =
+    [
+        r::model
+        "" ++#? r::threads
+        "" ++#? r::bytes
+        "" ++#? r::bandwidth_gbps
+        "" ++#? r::fraction
+        "" ++#? r::tokens
+    ]
+
+:= header (b : bench) : string =
+    ?= b ?|
+    | CpuBench _ => "cpu_bench_row v1"
+    | GpuRounds _ => "gpu_round_row v1"
+    | Rooflines _ => "roofline_row v1"
+
+:= body (b : bench) : list (list string) =
+    ?= b ?|
+    | CpuBench rs => rs |> listm::map cpu_cells
+    | GpuRounds rs => rs |> listm::map gpu_cells
+    | Rooflines rs => rs |> listm::map roofline_cells
+
+:= cpu_evidence (b : bench) : option (list cpu_bench_row * list roofline_row) =
+    ?= b ?|
+    | CpuBench rs => Some (rs, [])
+    | Rooflines rs => Some ([], rs)
+    | GpuRounds _ => None
+
+:= lift \* r. (wrap : list r -> bench) (x : result (list r) string) : result bench string =
+    ?= x ?|
+    | Ok rs => Ok (wrap rs)
+    | Error e => Error e
+
+:= bench_of (text : string) : result bench string =
+    ?= sm'::split_list "\n" text ?|
+    | first :: rest =>
+        ?= first ?|
+        | "cpu_bench_row v1" => metric_rows::rows_from "cpu_bench_row v1" cpu_of 2 rest [] |> lift CpuBench
+        | "gpu_round_row v1" => metric_rows::rows_from "gpu_round_row v1" gpu_of 2 rest [] |> lift GpuRounds
+        | "roofline_row v1" => metric_rows::rows_from "roofline_row v1" roofline_of 2 rest [] |> lift Rooflines
+        | _ => Error ("not a bench_rows v1 file: " ++# first)
+    | [] => Error "empty bench_rows file"
+
+:= text_of (b : bench) : string =
+    body b
+    |> listm::fold \ (acc : string) (cells : list string) =>
+            acc ++# metric_rows::line_of cells ++# "\n"
+        (header b ++# "\n")
+
+///> rust
+:# every_kind_reads_back_as_itself =
+    := benches =
+        [
+            CpuBench [
+                {
+                    model = "s15"
+                    threads = 4
+                    round = 2
+                    arm = "V17.aa"
+                    wall_ms = 812f64
+                    psi_before = 0.5f64
+                    psi_after = 12.25f64
+                }
+            ]
+            GpuRounds [
+                { model = "s42"; round = 1; arm = "MP3"; forward_ms = 3.5f64; run_ms = Some 7.25f64 }
+                { model = "s42"; round = 2; arm = "MP3"; forward_ms = 3.75f64; run_ms = None }
+            ]
+            Rooflines [
+                {
+                    model = "s15"
+                    threads = 1
+                    bytes = 1000000f64
+                    bandwidth_gbps = 2f64
+                    fraction = 0.5f64
+                    tokens = 256f64
+                }
+            ]
+        ]
+    benches |> listm::map (\ (b : bench) => bench_of (text_of b)) |> _assert_eq (benches |> listm::map Ok)
+
+///> rust
+:# the_old_column_title_header_is_refused =
+    bench_of "model\tthreads\tround\tarm\twall_ms\tpsi_before\tpsi_after\ns15\t1\t0\tRUN\t90\t0\t0\n"
+    |> _assert_eq (Error "not a bench_rows v1 file: model\tthreads\tround\tarm\twall_ms\tpsi_before\tpsi_after")
+
+///> rust
+:# a_cpu_row_without_its_pressure_readings_is_refused_with_its_line_number =
+    bench_of "cpu_bench_row v1\ns15\t1\t0\tRUN\t90\t0.5\t0.5\ns15\t1\t1\tRUN\t91\n"
+    |> _assert_eq (Error "cpu_bench_row v1 line 3 refused: s15\t1\t1\tRUN\t91")
+
+///> rust
+:# only_cpu_bench_and_roofline_files_are_cpu_evidence =
+    [ cpu_evidence (GpuRounds []); cpu_evidence (Rooflines []); cpu_evidence (CpuBench []) ]
+    |> _assert_eq [ None; Some ([], []); Some ([], []) ]

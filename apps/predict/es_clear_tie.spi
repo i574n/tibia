@@ -1,0 +1,10 @@
+///- --package .
+:< sm'_operators
+:< hunting_pack
+
+:= clear_plan () : es_validated::validated_plan =
+    := base =
+        { heldout_first = 7501; heldout_count = 200; train_seeds = 64; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 7401; validation_count = 100 }
+
+:= main () : i32 = es_gold_tie::run_seeds es_gold_tie::LeadClear (clear_plan ()) 65u32 72u32

@@ -1,0 +1,107 @@
+///- --package .
+:# cuda_rmsnorm_grad static =
+    :< sm'_operators
+
+:< sm'_operators
+
+:< cuda_common
+
+:~ cell (s : floats) (i : u32) : f32 = $'!s[!i]' : f32
+
+:~ ^ squares_from (x : floats) (base : u32) (n : u32) (i : u32) (acc : f32) : f32 =
+    ? i >= n ?> acc |: squares_from x base n (i + 1u32) (acc + cell x (base + i) * cell x (base + i))
+
+:~ ^ weighted_from (dout : floats) (w : floats) (x : floats) (base : u32) (n : u32) (i : u32) (acc : f32) : f32 =
+    ? i >= n
+    ?> acc
+    |: weighted_from dout w x base n (i + 1u32) (acc + cell dout (base + i) * cell w i * cell x (base + i))
+
+:~ ^ dx_from
+    (dx : floats) (dout : floats) (x : floats) (w : floats) (base : u32) (n : u32) (s : f32) (c : f32) (i : u32)
+    : ()
+    =
+    ? i < n ?>
+        put dx (base + i) (cell dx (base + i) + s * cell w i * cell dout (base + i) - c * cell x (base + i))
+        dx_from dx dout x w base n s c (i + 1u32)
+
+:~ row_lane (x : floats) (w : floats) (dout : floats) (dx : floats) (srow : floats) (n : u32) (rows : u32) : () =
+    := r = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? r < rows ?>
+        := base = r * n
+        := sq = squares_from x base n 0u32 0.0f32
+        := ws = weighted_from dout w x base n 0u32 0.0f32
+        := s = $'1.0f / sqrtf(!sq / (float)!n + 0.00001f)' : f32
+        := c = $'!s * !s * !s / (float)!n * !ws' : f32
+        put srow r s
+        dx_from dx dout x w base n s c 0u32
+
+:~ ^ dw_from (dout : floats) (x : floats) (srow : floats) (n : u32) (rows : u32) (i : u32) (r : u32) (a : f32) : f32 =
+    ? r >= rows
+    ?> a
+    |: dw_from dout x srow n rows i (r + 1u32) (a + cell dout (r * n + i) * cell srow r * cell x (r * n + i))
+
+:~ dw_lane (x : floats) (dout : floats) (srow : floats) (dw : floats) (n : u32) (rows : u32) : () =
+    := i = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? i < n ?> put dw i (dw_from dout x srow n rows i 0u32 (cell dw i))
+
+:= config_for (lanes : u32) : launch_config =
+    := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
+    $'!config.gridDim = (!lanes + 63) / 64' : ()
+    $'!config.blockDim = 64' : ()
+    config
+
+:= launch_check (err : launch_error) : () =
+    $'if (!err) { printf("cuda_rmsnorm_grad launch %s", cudaGetErrorString(!err)); putchar(10); exit(7); }' : ()
+
+:~ launch_rows (x : floats) (w : floats) (dout : floats) (dx : floats) (srow : floats) (n : u32) (rows : u32) : () =
+    := dv = ~~> CudaDevice row_lane x w dout dx srow n rows
+    := cfg = config_for rows
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dv)' : launch_error)
+
+:~ launch_dw (x : floats) (dout : floats) (srow : floats) (dw : floats) (n : u32) (rows : u32) : () =
+    := dv = ~~> CudaDevice dw_lane x dout srow dw n rows
+    := cfg = config_for n
+    launch_check ($'cudaLaunchKernelEx(&!cfg, kernel, #dv)' : launch_error)
+
+:~ ^ fill_from (p : floats) (count : u32) (salt : u32) (i : u32) : () =
+    ? i < count ?>
+        put p i (wave_value i salt)
+        fill_from p count salt (i + 1u32)
+
+:~ twin (x : floats) (w : floats) (dout : floats) (tx : floats) (tw : floats) (n : u32) (rows : u32) : () =
+    $'for (unsigned r = 0; r < !rows; r++) { unsigned b = r * !n; float sq = 0.0f; \
+        for (unsigned i = 0; i < !n; i++) sq = sq + !x[b + i] * !x[b + i]; \
+        float s = 1.0f / sqrtf(sq / (float)!n + 0.00001f); float ws = 0.0f; \
+        for (unsigned i = 0; i < !n; i++) ws = ws + !dout[b + i] * !w[i] * !x[b + i]; \
+        float c = s * s * s / (float)!n * ws; \
+        for (unsigned i = 0; i < !n; i++) { !tw[i] = !tw[i] + !dout[b + i] * s * !x[b + i]; \
+            !tx[b + i] = !tx[b + i] + s * !w[i] * !dout[b + i] - c * !x[b + i]; } }' : ()
+
+:~ check_shape (rows : u32) (n : u32) : f32 =
+    := x, w, dout, srow = managed (rows * n), managed n, managed (rows * n), managed rows
+    := dx, dw, tx, tw = managed (rows * n), managed n, managed (rows * n), managed n
+    fill_from x (rows * n) 5u32 0u32
+    fill_from w n 3u32 0u32
+    fill_from dout (rows * n) 7u32 0u32
+    launch_rows x w dout dx srow n rows
+    $'if (cudaDeviceSynchronize()) exit(8)' : ()
+    launch_dw x dout srow dw n rows
+    $'if (cudaDeviceSynchronize()) exit(8)' : ()
+    twin x w dout tx tw n rows
+    := worst_x, worst_w = worst_from dx tx (rows * n) 0u32 0.0f32, worst_from dw tw n 0u32 0.0f32
+    $'printf("rows %u n %u worst_rel_dx %.3e dw %.3e", !rows, !n, (double)!worst_x, (double)!worst_w); \
+        putchar(10)' : ()
+    ? worst_x > worst_w ?> worst_x |: worst_w
+
+:~ run_checks () : () =
+    := a, b, c = check_shape 1u32 288u32, check_shape 8u32 288u32, check_shape 256u32 288u32
+    := e, f, g = check_shape 64u32 768u32, check_shape 16u32 2048u32, check_shape 256u32 64u32
+    := worst = $'fmaxf(fmaxf(fmaxf(!a, !b), fmaxf(!c, !e)), fmaxf(!f, !g))' : f32
+    $'printf("CUDA-RMSNORM-GRAD worst_rel %.3e %s", (double)!worst, !worst <= 1e-5f ? "PASS" : "FAIL"); putchar(10)'
+    : ()
+    $'if (!worst > 1e-5f) exit(9)' : ()
+
+:= main () : i32 =
+    := vars = ~~> CudaHost run_checks ()
+    $'kernel(#vars)' : ()
+    0i32

@@ -1,0 +1,144 @@
+///- --package .
+:# lanes_gpu_slot static =
+    :< testing
+
+:< lanes
+:< hunting_pack
+:< network
+
+:= gpu_stage_boundary \* s. (x : s) : s = !!!!GpuStageBoundary(x)
+
+:== hunt_state = { seed : i32; tick : i32; p : pack; ledger : clear_ledger; done : bool; foe : i32 }
+
+:== cue = { head : bool; moving : bool; last : bool }
+
+:= seed_limit_ticks () : i32 = 6000
+
+:= first_hunt (c : camp) : hunt_state =
+    { seed = 0; tick = 0; p = start c; ledger = zero_clear_ledger (); done = !-; foe = 0 }
+
+:= settled (c : camp) (seeds : i32) (s : hunt_state) : hunt_state =
+    := l = ledger_after s::ledger (s::tick * tick_ms ()) s::p
+    ? s::seed + 1 >= seeds
+    ?> { s ?| ledger = l; done = !+ }
+    |: { s ?| seed = s::seed + 1; tick = 0; p = start c; ledger = l }
+
+:= patrolling (p : pack) : bool =
+    ?= p::hunter::target ?|
+    | None => !+
+    | Some _ => !-
+
+:= decided_clock (b : beat) (p : pack) : pack =
+    := h = p::hunter
+    := clock = { (h::clock) ?| next_decision_at = b::now + client_decision_ms () }
+    p |> hunting_pack::with_hunter (h |> hunting_pack::with_clock clock)
+
+:= decision_made (b : beat) (t : tactic) (p : pack) : pack =
+    := aimed = aimed_by b::camp t::order (decided_clock b p)
+    := attackers = attackers_of aimed
+    heal_check b (heals_now b t attackers aimed) (logged b t attackers aimed)
+
+:= knight_prepared (b : beat) (t : tactic) (p : pack) : pack * bool =
+    := h = p::hunter
+    ? units::at_least (quantity::hp 0) h::health
+    ?> respawn_player b::camp p, !-
+    |? b::now < h::clock::next_decision_at
+    ?> p, !-
+    |: decision_made b t p, !+
+
+:= foe_awake_moves (t : turn) (p : pack) : pack * bool * bool =
+    := k = kind_of t::index t::camp
+    := flipped, q = foe_view t p
+    foe_moves t k (creatures::stats_of k) (slot t::index q) q, flipped, !+
+
+:= foe_moved (t : turn) (p : pack) : pack * bool * bool =
+    ? t::now < t::camp::foes::wakes_at
+    ?> idle_turn t p, !-, !-
+    |: foe_awake_moves t p
+
+:= foe_struck (t : turn) (awake : bool) (flipped : bool) (p : pack) : pack =
+    ? awake ?>
+        := k = kind_of t::index t::camp
+        := struck = foe_strikes t k (creatures::stats_of k) p
+        ? flipped ?> turned struck |: struck
+    |: p
+
+:= aim_of (q : pack) : bool * i32 =
+    ?= q::hunter::target ?|
+    | Some aim => !+, aim
+    | None => !-, 0
+
+:= target_arm (b : beat) (t : tactic) (q : pack) : pack =
+    ?= q::hunter::target ?|
+    | Some aim => target_turn b t (attackers_of q) aim q
+    | None => q
+
+:= finishing_at (c : camp) (head : bool) (s : hunt_state) : bool =
+    ? s::done ?> !- |: ? head ?> clear_done c (seed_limit_ticks ()) s::tick s::p |: !-
+
+:= cue_of (finishing : bool) (head : bool) (s : hunt_state) : cue =
+    := moving = ? s::done ?> !- |: ? finishing ?> !- |: !+
+    { head = head; moving = moving; last = s::foe + 1 >= band_size () }
+
+:= beat_of (c : camp) (s : hunt_state) : beat =
+    { camp = c; seed = training_first () + conv s::seed; tick = s::tick; now = s::tick * tick_ms () }
+
+:= foe_charged (b : beat) (k : cue) (s : hunt_state) : pack * bool =
+    gpu_stage_boundary ((? k::moving && k::head ?> charged_both b s::p |: s::p), k::moving)
+
+:= foe_moving (c : camp) (b : beat) (k : cue) (s : hunt_state) =
+    := q, m = foe_charged b k s
+    := ft = turn_at c b::seed b::tick b::now s::foe
+    := mv, fl, aw = ? m ?> foe_moved ft q |: (q, !-, !-)
+    ft, mv, fl, aw, m
+
+:= foe_phase (c : camp) (b : beat) (k : cue) (s : hunt_state) : pack * bool =
+    := ft, mv, fl, aw, m = foe_moving c b k s
+    := qm, flm, awm, mm = gpu_stage_boundary (mv, fl, aw, m)
+    gpu_stage_boundary (foe_struck ft awm flm qm, mm && k::last)
+
+:= hunter_phase (b : beat) (t : tactic) (q : pack) (m : bool) : pack * bool * bool =
+    := q3, a3 = gpu_stage_boundary (? m ?> knight_prepared b t q |: (q, !-))
+    := w3 = ? a3 ?> patrolling q3 |: !-
+    gpu_stage_boundary ((? w3 ?> patrol_turn b t q3 |: q3), a3, w3)
+
+:= aim_plan (b : beat) (t : tactic) (q : pack) (a : bool) (w : bool) =
+    := aiming, aim = ? a && w = !- ?> aim_of q |: (!-, 0)
+    := retreat, plan = ? aiming ?> after_heal_plan b t::brain (attackers_of q) q |: (!-, policy::Hold)
+    aiming, aim, retreat, plan
+
+:= target_phase (b : beat) (t : tactic) (q : pack) (a : bool) (w : bool) : pack =
+    := aiming, aim, retreat, plan = aim_plan b t q a w
+    := q5, r5, s5, i5, aim5 = gpu_stage_boundary (q, retreat, plan, aiming, aim)
+    ? i5 ?> retreat_or_engage b t r5 s5 aim5 q5 |: q5
+
+:= advanced (s : hunt_state) (k : cue) (p5 : pack) : hunt_state =
+    := next_tick = ? k::moving && k::last ?> s::tick + 1 |: s::tick
+    := next_foe = ? k::moving ?> (? k::last ?> 0 |: s::foe + 1) |: s::foe
+    { s ?| p = p5; tick = next_tick; foe = next_foe }
+
+:= opened (c : camp) (seeds : i32) (s : hunt_state) =
+    := head = s::foe = 0
+    := finishing = finishing_at c head s
+    := s1 = gpu_stage_boundary (? finishing ?> settled c seeds s |: s)
+    s1, cue_of finishing head s1
+
+:= cycle (c : camp) (t : tactic) (seeds : i32) (s : hunt_state) : hunt_state =
+    := s1, k = opened c seeds s
+    := b = beat_of c s1
+    := q2, m2 = foe_phase c b k s1
+    := q4, a4, w4 = hunter_phase b t q2 m2
+    advanced s1 k (target_phase b t q4 a4 w4)
+
+:= gpu_carry_in \* s. (x : s) : s = !!!!GpuCarryIn(x)
+
+:= gpu_carry_out \* s. (x : s) : s = !!!!GpuCarryOut(x)
+
+:= carried \* s. (init : s) (next : s -> s) : s = gpu_carry_out (next (gpu_carry_in init))
+
+:= main () : i32 =
+    := c = clearing (spot ())
+    := t = network_tactic (network::zero_weights ())
+    := ~start = first_hunt c
+    := s = carried start (cycle c t 2)
+    s::tick + s::ledger::clear_ms

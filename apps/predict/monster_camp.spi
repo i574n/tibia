@@ -1,0 +1,81 @@
+///- --package .
+:# monster_camp static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:= first_seed () : u32 = 1u32
+:= seed_count () : i32 = 200
+:= clear_limit_ms () : i32 = 600000
+
+:== camp_totals = { seeds : i32; cleared : i32; capped : i32; potions : i32; deaths : i32; clear_ms : i32 }
+
+:| verdict =
+    | Cleared
+    | SomeCapped
+    | Void
+
+:= no_totals () : camp_totals = { seeds = 0; cleared = 0; capped = 0; potions = 0; deaths = 0; clear_ms = 0 }
+
+:= with_clear (t : camp_totals) (l : clear_ledger) : camp_totals =
+    := done = ? l::clear_ms < clear_limit_ms () ?> 1 |: 0
+    {
+        seeds = t::seeds + 1
+        cleared = t::cleared + done
+        capped = t::capped + 1 - done
+        potions = t::potions + l::clear_potions
+        deaths = t::deaths + l::clear_deaths
+        clear_ms = t::clear_ms + l::clear_ms
+    }
+
+:= ledger_at (seed : u32) : clear_ledger = clear_ledger_of (shaman_and_brutetamer_camp ()) (cavebot_with_heal 160) seed 1
+
+:~ ^ totals_from (seed : u32) (left : i32) (t : camp_totals) : camp_totals =
+    ? left <= 0 ?> t |: totals_from (seed + 1u32) (left - 1) (with_clear t (ledger_at seed))
+
+:= verdict_of (t : camp_totals) (wanted : i32) : verdict =
+    ? t::seeds < wanted ?> Void
+    |? t::capped > 0 ?> SomeCapped
+    |: Cleared
+
+:= verdict_text (v : verdict) : string =
+    ?= v ?|
+    | Cleared => "VERDICT MONSTERCAMP-CLEARED every seed cleared the generated camp"
+    | SomeCapped => "VERDICT MONSTERCAMP-CAPPED some seeds hit the clear limit (counted above, not dropped)"
+    | Void => "VERDICT MONSTERCAMP-VOID fewer seeds than registered"
+
+:= kind_line (name : string) (k : bestiary::monster_kind) : string =
+    := s = bestiary::ranged_shot k
+    "KIND " ++# name ++# ": generator unsupported " ++#? bestiary::unsupported_count k
+    ++# ", sim unmodeled moves " ++#? creatures::unsimulated_moves k
+    ++# ", melee " ++#? bestiary::melee_max k ++# ", shot chance " ++#? s::chance ++# " most " ++#? s::most
+    ++# " range " ++#? s::range ++# ", step " ++#? creatures::step_from_speed k
+
+:= totals_line (t : camp_totals) : string =
+    "CAMP seeds " ++#? t::seeds ++# ", cleared " ++#? t::cleared ++# ", capped " ++#? t::capped
+    ++# "; totals potions " ++#? t::potions ++# " deaths " ++#? t::deaths ++# " clear_ms " ++#? t::clear_ms
+
+///> rust
+:# a_capped_seed_is_counted_not_dropped =
+    := quick = { clear_potions = 3; clear_deaths = 0; clear_ms = 90000 }
+    := stuck = { clear_potions = 9; clear_deaths = 1; clear_ms = 600000 }
+    := t = with_clear (with_clear (no_totals ()) quick) stuck
+    [ t::seeds; t::cleared; t::capped; t::potions; t::deaths ] |> _assert_eq [ 2; 1; 1; 12; 1 ]
+
+///> rust
+:# the_generated_kinds_carry_their_shots_and_steps =
+    := shaman = bestiary::ranged_shot (monsters::scar_tribe_shaman ())
+    := brute = bestiary::ranged_shot (monsters::barbarian_brutetamer ())
+    := steps = creatures::step_from_speed (monsters::scar_tribe_shaman ()), creatures::step_from_speed (monsters::barbarian_brutetamer ())
+    := odd = bestiary::unsupported_count (monsters::scar_tribe_shaman ()), bestiary::unsupported_count (monsters::barbarian_brutetamer ())
+    [ shaman::chance; shaman::most; shaman::range; brute::chance; brute::most; brute::range ] |> _assert_eq [ 13; 25; 7; 20; 34; 7 ]
+    (steps, odd) |> _assert_eq ((750, 650), (0, 1))
+
+:= main () : i32 =
+    console::write_line (kind_line "Scar Tribe Shaman" (monsters::scar_tribe_shaman ()))
+    console::write_line (kind_line "Barbarian Brutetamer" (monsters::barbarian_brutetamer ()))
+    := t = totals_from (first_seed ()) (seed_count ()) (no_totals ())
+    console::write_line (totals_line t)
+    console::write_line (verdict_text (verdict_of t (seed_count ())))
+    0i32

@@ -1,0 +1,140 @@
+///- --package .
+:# tfs_m5_ranking static =
+    :< testing
+
+:< sm'_operators
+
+:| backend =
+    | OursC
+    | OursRust
+    | OursFsharp
+    | OursCuda
+    | OursWgsl
+    | Llama2C
+    | Llama2Mojo
+    | LlamaCpp
+    | MaxEngine
+
+:| model =
+    | S15m
+    | S42m
+    | S110m
+
+:| place =
+    | CpuThreads : i32
+    | RentedGpu
+
+:| cell_state =
+    | Decided : acceptance::verdict
+    | Open : string
+
+:== ranking_cell = { backend : backend; model : model; place : place; state : cell_state }
+
+:= backend_name (b : backend) : string =
+    ?= b ?|
+    | OursC => "ours C"
+    | OursRust => "ours Rust"
+    | OursFsharp => "ours F#"
+    | OursCuda => "ours CUDA"
+    | OursWgsl => "ours WGSL"
+    | Llama2C => "llama2.c"
+    | Llama2Mojo => "llama2.mojo"
+    | LlamaCpp => "llama.cpp"
+    | MaxEngine => "MAX"
+
+:= model_name (m : model) : string =
+    ?= m ?|
+    | S15m => "15M"
+    | S42m => "42M"
+    | S110m => "110M"
+
+:= place_name (p : place) : string =
+    ?= p ?|
+    | CpuThreads t => "cpu t=" ++#? t
+    | RentedGpu => "gpu"
+
+:= state_name (s : cell_state) : string =
+    ?= s ?|
+    | Decided v => acceptance::verdict_name v
+    | Open why => "OPEN (" ++# why ++# ")"
+
+:= model_of (name : string) : option model =
+    ? name = "s15M" ?> Some S15m |: ? name = "s42M" ?> Some S42m |: ? name = "s110M" ?> Some S110m |: None
+
+:= threads_of (text : string) : option i32 = convert::try_convert text
+
+:= cpu_evidence () : acceptance::evidence =
+    {
+        references = [ "RUNFASTW"; "RUNOMPW"; "MOJO" ]
+        rows = tfs_cpu_core_rerun::all_rows ()
+        roofs = tfs_cpu_core_rerun::all_roofs ()
+    }
+
+:= decided_of (e : acceptance::evidence) (c : acceptance::cell) : option ranking_cell =
+    := v, _ = acceptance::cell_verdict c e
+    ?= model_of c::model, threads_of c::threads ?|
+    | Some m, Some t => Some { backend = OursC; model = m; place = CpuThreads t; state = Decided v }
+    | _ => None
+
+:= decided_cpu () : list ranking_cell =
+    := e = cpu_evidence ()
+    acceptance::cells_of "V17" e::rows |> listm::map (decided_of e) |> listm'::choose id
+
+:= models () : list model = [ S15m; S42m; S110m ]
+
+:= open_cells (b : backend) (p : place) (why : string) : list ranking_cell =
+    models () |> listm::map (\ m => { backend = b; model = m; place = p; state = Open why })
+
+:= cpu_open () : list ranking_cell =
+    := why = "not measured under the 11-14 rule on CPU pods"
+    [ OursRust; OursFsharp; Llama2C; Llama2Mojo; LlamaCpp ]
+    |> listm::map (\ b => listm::concat [ open_cells b (CpuThreads 1i32) why; open_cells b (CpuThreads 4i32) why ])
+    |> listm::concat
+
+:= gpu_open () : list ranking_cell =
+    := why = "needs a rented GPU window under the 11-14 rule"
+    [ OursCuda; OursWgsl; LlamaCpp; MaxEngine ] |> listm::map (\ b => open_cells b RentedGpu why) |> listm::concat
+
+:= all_cells () : list ranking_cell = listm::concat [ decided_cpu (); cpu_open (); gpu_open () ]
+
+:= cell_line (c : ranking_cell) : string =
+    backend_name c::backend
+    ++# " "
+    ++# model_name c::model
+    ++# " "
+    ++# place_name c::place
+    ++# ": "
+    ++# state_name c::state
+
+:= is_decided (c : ranking_cell) : bool =
+    ?= c::state ?|
+    | Decided _ => !+
+    | Open _ => !-
+
+:= is_won (c : ranking_cell) : bool =
+    ?= c::state ?|
+    | Decided v => acceptance::verdict_name v = "WON"
+    | Open _ => !-
+
+:= report () : string = all_cells () |> listm::map cell_line |> sm'::concat_list "\n"
+
+:= main () = report () |> console::write_line
+
+///> rust
+:# the_six_cpu_cells_are_decided_and_all_won_for_ours_c =
+    := d = decided_cpu ()
+    (listm::length d : i32) |> _assert_eq 6i32
+    (d |> listm'::filter is_won |> listm::length : i32) |> _assert_eq 6i32
+
+///> rust
+:# every_gpu_cell_is_open_with_its_reason =
+    := g = gpu_open ()
+    (listm::length g : i32) |> _assert_eq 12i32
+    (g |> listm'::filter is_decided |> listm::length : i32) |> _assert_eq 0i32
+
+///> rust
+:# the_report_names_a_decided_and_an_open_cell =
+    := lines = all_cells () |> listm::map cell_line
+    (listm::exists' (\ l => l = "ours C 110M cpu t=4: WON") lines) |> _assert_eq !+
+    (listm::exists' (\ l => l = "MAX 15M gpu: OPEN (needs a rented GPU window under the 11-14 rule)") lines)
+    |> _assert_eq !+

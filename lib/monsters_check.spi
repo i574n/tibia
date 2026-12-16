@@ -1,0 +1,30 @@
+///- --package .
+:# monsters_check static =
+    :< testing
+
+:< bestiary
+
+:= core_of (k : monster_kind) : (i32 * i32 * i32) * i32 * i32 = vitals k, armor_of k, melee_max k
+
+:= moves_of (k : monster_kind) : i32 * i32 * i32 * i32 =
+    length (attacks_of k), length (defenses_of k), units::value_of (resistance_to k Fire), unsupported_count k
+
+///> c
+:# generated_cyclops_equals_the_hand_written_one =
+    core_of (monsters::cyclops ()) |> _assert_eq (core_of (cyclops ()))
+
+///> c
+:# generated_demon_equals_the_hand_written_one =
+    (core_of (monsters::demon ()), moves_of (monsters::demon ()))
+    |> _assert_eq (core_of (demon ()), moves_of (demon ()))
+
+///> c
+:# generated_demon_summons_with_canary_chance_and_interval =
+    := first (k : monster_kind) : i32 * i32 = summon_timing (index (summons_of k) 0)
+    first (monsters::demon ()) |> _assert_eq (first (demon ()))
+
+///> c
+:# classic_ferumbras_generates_with_canary_health =
+    := f = monsters::ferumbras ()
+    := _, health, _ = vitals f
+    (health, max_summons_of f) |> _assert_eq (90000i32, 4i32)

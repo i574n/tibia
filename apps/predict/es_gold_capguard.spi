@@ -1,0 +1,37 @@
+///- --package .
+:# es_gold_capguard static =
+    :< testing
+
+:< sm'_operators
+:< network
+
+:== capguard_run = { c : es_gold_capped::capped_run; g : es_gold_guard::guard_run }
+
+:= run_of (v : es_validated::validated_plan) (start : weights) : capguard_run =
+    { c = es_gold_capped::run_of v start; g = es_gold_guard::run_of 0 v start }
+
+:~ ^ climb (k : capguard_run) (r : weight_round) (p : es_gold_tie::tie_pick) : es_gold_tie::tie_pick =
+    := best = es_gold_guard::guarded_better k::g r p
+    ? r::index < k::c::v::base::last_generation ?> climb k (es_gold_capped::next_capped k::c r) best |: best
+
+:= capguard_from (v : es_validated::validated_plan) (start : weights) (seed : u32) : es_gold_tie::tie_pick =
+    := k = run_of v start
+    climb k (first_round k::c::j (curve::search_of v::base seed) start) (es_gold_tie::nothing_tied start)
+
+:= print_capguard_seed (v : es_validated::validated_plan) (seed : u32) : () =
+    := p = capguard_from v (bc_student::student_weights ()) seed
+    console::write_line (es_paired_gold::both_text v seed (es_gold_tie::as_pick p))
+    es_gold_wide::print_heldout v seed p
+
+:~ ^ print_capguard_seeds (v : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_capguard_seed v seed
+        print_capguard_seeds v (seed + 1u32) last
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    := v = es_gold_wide::env_plan ()
+    es_gold_capped::print_cap v
+    := first, last = es_gold_capped::seeds_env 101u32 112u32
+    print_capguard_seeds v first last
+    0i32

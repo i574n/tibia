@@ -1,0 +1,56 @@
+///- --package .
+:# es_validated static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:== validated_plan = { base : curve::curve_plan; validation_first : u32; validation_count : i32 }
+
+:== pick = { w : network::weights; at : i32; score : i32 }
+
+:= the_plan () : validated_plan =
+    := base =
+        { heldout_first = 4901; heldout_count = 200; train_seeds = 32; last_generation = 8; train_margin_percent = 97 }
+    { base = base; validation_first = 4801; validation_count = 100 }
+
+:= nothing_picked (start : network::weights) : pick = { w = start; at = -1; score = -2147483647 }
+
+:= validation (v : validated_plan) (w : network::weights) : i32 =
+    curve::clear_score (curve::indep w) v::validation_first v::validation_count
+
+:= better_pick (v : validated_plan) (r : network::weight_round) (p : pick) : pick =
+    := score = validation v r::parent::w
+    ? score > p::score ?> { w = r::parent::w; at = r::index; score = score } |: p
+
+:~ ^ climb_validated (v : validated_plan) (r : network::weight_round) (p : pick) : pick * network::weights =
+    := best = better_pick v r p
+    ? r::index < v::base::last_generation ?> climb_validated v (curve::next_round v::base r) best |: best, r::parent::w
+
+:= pick_row (v : validated_plan) (arm : string) (seed : u32) (w : network::weights) (at : i32) : string =
+    curve::row v::base arm v::base::last_generation seed (curve::heldout v::base (curve::indep w)) ++# "\t" ++#? at
+
+:= last_row (v : validated_plan) (seed : u32) (w : network::weights) : string =
+    pick_row v "es_student_last" seed w v::base::last_generation
+
+:= search_from (v : validated_plan) (start : network::weights) (seed : u32) : pick * network::weights =
+    climb_validated v
+        (network::first_round (curve::judge_of v::base) (curve::search_of v::base seed) start)
+        (nothing_picked start)
+
+:= print_validated (v : validated_plan) (start : network::weights) (seed : u32) : () =
+    := p, last = search_from v start seed
+    console::write_line (pick_row v "es_student_validated" seed p::w p::at)
+    console::write_line (last_row v seed last)
+
+:~ ^ print_validated_seeds (v : validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_validated v (bc_student::student_weights ()) seed
+        print_validated_seeds v (seed + 1u32) last
+
+:= main () : i32 =
+    := v = the_plan ()
+    console::write_line "arm\tgenerations\tsearch_seed\theldout_score\tclears_spent\tchosen_generation"
+    curve::fixed_rows v::base
+    print_validated_seeds v 1u32 8u32
+    0i32

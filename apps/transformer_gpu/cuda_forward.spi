@@ -1,0 +1,356 @@
+///- --package .
+:# cuda_forward static =
+    :< sm'_operators
+
+:< sm'_operators
+
+:< cuda_common
+
+:~ word (w : words) (i : u32) : u32 = $'!w[!i]' : u32
+
+:~ weight (w : words) (i : u32) : f32 = $'__uint_as_float(!w[!i])' : f32
+
+:~ cell (s : floats) (i : u32) : f32 = $'!s[!i]' : f32
+
+:~ dim_of (w : words) : u32 = word w 0u32
+
+:~ hidden_of (w : words) : u32 = word w 1u32
+
+:~ layers_of (w : words) : u32 = word w 2u32
+
+:~ heads_of (w : words) : u32 = word w 3u32
+
+:~ hs_of (w : words) : u32 = dim_of w / heads_of w
+
+:~ kv_dim_of (w : words) : u32 = dim_of w * word w 4u32 / heads_of w
+
+:~ kv_mul_of (w : words) : u32 = heads_of w / word w 4u32
+
+:~ vocab_of (w : words) : u32 = word w 5u32
+
+:~ seq_of (w : words) : u32 = word w 6u32
+
+:~ rms_base (w : words) : u32 = 7u32 + vocab_of w * dim_of w
+
+:~ wq_base (w : words) : u32 = rms_base w + layers_of w * dim_of w
+
+:~ wk_base (w : words) : u32 = wq_base w + layers_of w * dim_of w * dim_of w
+
+:~ wv_base (w : words) : u32 = wk_base w + layers_of w * dim_of w * kv_dim_of w
+
+:~ wo_base (w : words) : u32 = wv_base w + layers_of w * dim_of w * kv_dim_of w
+
+:~ ffn_rms_base (w : words) : u32 = wo_base w + layers_of w * dim_of w * dim_of w
+
+:~ w1_base (w : words) : u32 = ffn_rms_base w + layers_of w * dim_of w
+
+:~ w2_base (w : words) : u32 = w1_base w + layers_of w * dim_of w * hidden_of w
+
+:~ w3_base (w : words) : u32 = w2_base w + layers_of w * dim_of w * hidden_of w
+
+:~ final_rms_base (w : words) : u32 = w3_base w + layers_of w * dim_of w * hidden_of w
+
+:~ rope_base (w : words) : u32 = final_rms_base w + dim_of w + seq_of w * hs_of w
+
+:~ x_at (w : words) : u32 = 0u32
+
+:~ xb_at (w : words) : u32 = dim_of w
+
+:~ q_at (w : words) : u32 = 2u32 * dim_of w
+
+:~ hb_at (w : words) : u32 = 3u32 * dim_of w
+
+:~ logits_at (w : words) : u32 = 3u32 * dim_of w + hidden_of w
+
+:~ kc_at (w : words) : u32 = logits_at w + vocab_of w
+
+:~ vc_at (w : words) : u32 = kc_at w + layers_of w * seq_of w * kv_dim_of w
+
+:~ cache_row (w : words) (layer : u32) (t : u32) : u32 = (layer * seq_of w + t) * kv_dim_of w
+
+:~ sum_squares (w : words) (s : floats) (src : u32) (j : u32) (acc : f32) : f32 =
+    ? j = dim_of w
+    ?> acc
+    |:
+        := v = cell s (src + j)
+        sum_squares w s src (j + 1u32) ($'fmaf(!v, !v, !acc)' : f32)
+
+:= inv_of (dim : u32) (ss : f32) : f32 =
+    := mean = $'!ss / (float)!dim' : f32
+    := shifted = mean + 0.00001f32
+    $'1.0f / sqrtf(!shifted)' : f32
+
+:~ norm_row (w : words) (s : floats) (gain : u32) (j : u32) : f32 =
+    := dim = dim_of w
+    := ss = sum_squares w s (x_at w) 0u32 0f32
+    := inv = inv_of dim ss
+    weight w (gain + j) * (inv * cell s (x_at w + j))
+
+:= dot_ab (w : words) (s : floats) (base : u32) (row : u32) (n : u32) (src : u32) (j : u32) : f32 * f32 =
+    := a = weight w (base + row * n + j)
+    := b = cell s (src + j)
+    a, b
+
+:~ dot (w : words) (s : floats) (base : u32) (row : u32) (n : u32) (src : u32) (j : u32) (acc : f32) : f32 =
+    ? j = n
+    ?> acc
+    |:
+        := a, b = dot_ab w s base row n src j
+        dot w s base row n src (j + 1u32) ($'fmaf(!a, !b, !acc)' : f32)
+
+:= rope_angle (w : words) (pos : u32) (even : u32) : f32 * f32 =
+    := at = rope_base w + pos * dim_of w + even
+    := c = weight w at
+    := sn = weight w (at + 1u32)
+    c, sn
+
+:= rope_turn (v0 : f32) (v1 : f32) (c : f32) (sn : f32) (first : bool) : f32 =
+    ? first ?> $'fmaf(!v0, !c, -__fmul_rn(!v1, !sn))' : f32 |: $'fmaf(!v0, !sn, __fmul_rn(!v1, !c))' : f32
+
+:= row_proj (w : words) (s : floats) (base : u32) (row : u32) : f32 = dot w s base row (dim_of w) (xb_at w) 0u32 0f32
+
+:~ roped (w : words) (s : floats) (base : u32) (pos : u32) (r : u32) : f32 =
+    := even = r - r % 2u32
+    := c, sn = rope_angle w pos even
+    := v0 = row_proj w s base even
+    := v1 = row_proj w s base (even + 1u32)
+    rope_turn v0 v1 c sn (r = even)
+
+:= key_put (w : words) (s : floats) (layer : u32) (pos : u32) (i : u32) (dim : u32) (kv : u32) : () =
+    put s (kc_at w + cache_row w layer pos + (i - dim)) (roped w s (wk_base w + layer * dim * kv) pos (i - dim))
+
+:= value_put (w : words) (s : floats) (layer : u32) (pos : u32) (i : u32) (dim : u32) (kv : u32) : () =
+    put s
+        (vc_at w + cache_row w layer pos + (i - dim - kv))
+        (dot w s (wv_base w + layer * dim * kv) (i - dim - kv) dim (xb_at w) 0u32 0f32)
+
+:= query_put (w : words) (s : floats) (layer : u32) (pos : u32) (i : u32) (dim : u32) : () =
+    put s (q_at w + i) (roped w s (wq_base w + layer * dim * dim) pos i)
+
+:~ qkv_lane (w : words) (s : floats) (ly : u32) (p : u32) (i : u32) : () =
+    := d = dim_of w
+    := kv = kv_dim_of w
+    ? i < d
+    ?> query_put w s ly p i d
+    |:
+        ? i < d + kv
+        ?> key_put w s ly p i d kv
+        |: value_put w s ly p i d kv
+
+:= qk_cells (w : words) (s : floats) (layer : u32) (head : u32) (t : u32) (j : u32) (hs : u32) : f32 * f32 =
+    := qv = cell s (q_at w + head * hs + j)
+    := kv = cell s (kc_at w + cache_row w layer t + head / kv_mul_of w * hs + j)
+    qv, kv
+
+:~ score (w : words) (s : floats) (layer : u32) (h : u32) (t : u32) (j : u32) (y : f32) : f32 =
+    := hs = hs_of w
+    ? j = hs ?> score_end y hs |:
+        := qv, kv = qk_cells w s layer h t j hs
+        score w s layer h t (j + 1u32) ($'fmaf(!qv, !kv, !y)' : f32)
+
+:~ max_score (w : words) (s : floats) (layer : u32) (head : u32) (pos : u32) (t : u32) (m : f32) : f32 =
+    ? t > pos
+    ?> m
+    |:
+        := v = score w s layer head t 0u32 0f32
+        max_score w s layer head pos (t + 1u32) (? v > m ?> v |: m)
+
+:= exp_of (w : words) (s : floats) (layer : u32) (head : u32) (mx : f32) (t : u32) : f32 =
+    := v = score w s layer head t 0u32 0f32
+    $'expf(!v - !mx)' : f32
+
+:~ exp_sum (w : words) (s : floats) (ly : u32) (head : u32) (pos : u32) (mx : f32) (t : u32) (acc : f32) : f32 =
+    ? t > pos
+    ?> acc
+    |:
+        := e = exp_of w s ly head mx t
+        exp_sum w s ly head pos mx (t + 1u32) (acc + e)
+
+:= mix_ab (w : words) (s : floats) (ly : u32) (head : u32) (mx : f32) (sum : f32) (col : u32) (t : u32) : f32 * f32 =
+    := a = exp_of w s ly head mx t / sum
+    := vv = cell s (vc_at w + cache_row w ly t + col)
+    a, vv
+
+:~ mix (w : words) (s : floats) (l : u32) (h : u32) (p : u32) (m : f32) (z : f32) (c : u32) (t : u32) (y : f32) : f32 =
+    ? t > p
+    ?> y
+    |:
+        := a, vv = mix_ab w s l h m z c t
+        mix w s l h p m z c (t + 1u32) ($'fmaf(!a, !vv, !y)' : f32)
+
+:= softmax_stats (w : words) (s : floats) (layer : u32) (head : u32) (pos : u32) : f32 * f32 =
+    := mx = max_score w s layer head pos 1u32 (score w s layer head 0u32 0u32 0f32)
+    := total = exp_sum w s layer head pos mx 0u32 0f32
+    mx, total
+
+:= attn_put
+    (w : words) (s : floats) (layer : u32) (head : u32) (pos : u32) (mx : f32) (total : f32) (col : u32) (i : u32)
+    : ()
+    =
+    put s (xb_at w + i) (mix w s layer head pos mx total col 0u32 0f32)
+
+:~ attn_lane (w : words) (s : floats) (layer : u32) (pos : u32) (i : u32) : () =
+    := hs = hs_of w
+    := head = i / hs
+    := col = head / kv_mul_of w * hs + i % hs
+    := mx, total = softmax_stats w s layer head pos
+    attn_put w s layer head pos mx total col i
+
+:= up_dot (w : words) (s : floats) (base : u32) (layer : u32) (i : u32) (dim : u32) (hidden : u32) : f32 =
+    dot w s (base + layer * dim * hidden) i dim (xb_at w) 0u32 0f32
+
+:= up_pair (w : words) (s : floats) (layer : u32) (i : u32) (dim : u32) (hidden : u32) : f32 * f32 =
+    := h1 = up_dot w s (w1_base w) layer i dim hidden
+    := h3 = up_dot w s (w3_base w) layer i dim hidden
+    h1, h3
+
+:~ ffn_lane (w : words) (s : floats) (layer : u32) (i : u32) : () =
+    := dim = dim_of w
+    := hidden = hidden_of w
+    := h1, h3 = up_pair w s layer i dim hidden
+    := silu = silu_of h1
+    put s (hb_at w + i) (silu * h3)
+
+:= wo_put (w : words) (s : floats) (layer : u32) (i : u32) (dim : u32) : () =
+    put s (x_at w + i) (cell s (x_at w + i) + dot w s (wo_base w + layer * dim * dim) i dim (xb_at w) 0u32 0f32)
+
+:= down_put (w : words) (s : floats) (layer : u32) (i : u32) (dim : u32) (hidden : u32) : () =
+    put s (x_at w + i) (cell s (x_at w + i) + dot w s (w2_base w + layer * dim * hidden) i hidden (hb_at w) 0u32 0f32)
+
+:= final_put (w : words) (s : floats) (stage : u32) (i : u32) (dim : u32) : () =
+    ? stage = 7u32
+    ?> put s (xb_at w + i) (norm_row w s (final_rms_base w) i)
+    |: put s (logits_at w + i) (dot w s 7u32 i dim (xb_at w) 0u32 0f32)
+
+:= late_put (w : words) (s : floats) (stage : u32) (layer : u32) (i : u32) (dim : u32) (hidden : u32) : () =
+    ? stage = 5u32
+    ?> ffn_lane w s layer i
+    |: ? stage = 6u32 ?> down_put w s layer i dim hidden |: final_put w s stage i dim
+
+:= ffn_norm_put (w : words) (s : floats) (layer : u32) (i : u32) (dim : u32) : () =
+    put s (xb_at w + i) (norm_row w s (ffn_rms_base w + layer * dim) i)
+
+:= mid_put (w : words) (s : floats) (stage : u32) (layer : u32) (i : u32) (dim : u32) (hidden : u32) : () =
+    ? stage = 3u32
+    ?> wo_put w s layer i dim
+    |:
+        ? stage = 4u32 ?> ffn_norm_put w s layer i dim |: late_put w s stage layer i dim hidden
+
+:= early_put (w : words) (s : floats) (st : u32) (layer : u32) (pos : u32) (i : u32) (dim : u32) (hid : u32) : () =
+    ? st = 1u32
+    ?> qkv_lane w s layer pos i
+    |:
+        ? st = 2u32
+        ?> attn_lane w s layer pos i
+        |: mid_put w s st layer i dim hid
+
+:= attn_norm_put (w : words) (s : floats) (layer : u32) (i : u32) (dim : u32) : () =
+    put s (xb_at w + i) (norm_row w s (rms_base w + layer * dim) i)
+
+:~ stage_lane (w : words) (s : floats) (stage : u32) (layer : u32) (pos : u32) (i : u32) : () =
+    := dim = dim_of w
+    := hidden = hidden_of w
+    ? stage = 0u32 ?> attn_norm_put w s layer i dim |: early_put w s stage layer pos i dim hidden
+
+:~ lane_body (s : floats) (w : words) (stage : u32) (layer : u32) (pos : u32) (n : u32) : () =
+    := lane = $'threadIdx.x + blockIdx.x * blockDim.x' : u32
+    ? lane < n ?> stage_lane w s stage layer pos lane
+
+:= config_for (n : u32) : launch_config =
+    := config = $'cudaLaunchConfig_t \v = {0}' : launch_config
+    $'!config.gridDim = (!n + 63) / 64' : ()
+    $'!config.blockDim = 64' : ()
+    config
+
+:= launch_check (err : launch_error) : () =
+    $'if (!err) { printf("cuda_forward launch %s", cudaGetErrorString(!err)); putchar(10); exit(7); }' : ()
+    sync_or_exit ()
+
+:~ launch (s : floats) (w : words) (stage : u32) (layer : u32) (pos : u32) (n : u32) : () =
+    := dv = ~~> CudaDevice lane_body s w stage layer pos n
+    := cfg = config_for n
+    := e = $'cudaLaunchKernelEx(&!cfg, kernel, #dv)' : launch_error
+    launch_check e
+
+:= attention_launches (s : floats) (w : words) (layer : u32) (pos : u32) (dims : u32) (kv : u32) : () =
+    launch s w 0u32 layer pos dims
+    launch s w 1u32 layer pos (dims + 2u32 * kv)
+    launch s w 2u32 layer pos dims
+    launch s w 3u32 layer pos dims
+
+:= ffn_launches (s : floats) (w : words) (layer : u32) (pos : u32) (dims : u32) (hidden : u32) : () =
+    launch s w 4u32 layer pos dims
+    launch s w 5u32 layer pos hidden
+    launch s w 6u32 layer pos dims
+
+:~ layer_loop (s : floats) (w : words) (d : u32) (h : u32) (kv : u32) (ly : u32) (n : u32) (p : u32) : () =
+    ? ly = n
+    ?> ()
+    |:
+        attention_launches s w ly p d kv
+        ffn_launches s w ly p d h
+        layer_loop s w d h kv (ly + 1u32) n p
+
+:= shape_of (w : words) : u32 * u32 * u32 * u32 * u32 =
+    := dims = $'!w[0]' : u32
+    := hidden = $'!w[1]' : u32
+    := layers = $'!w[2]' : u32
+    := vocab = $'!w[5]' : u32
+    := kv = $'!w[0] * !w[4] / !w[3]' : u32
+    dims, hidden, layers, vocab, kv
+
+:= dump_logits (s : floats) (pos : u32) (vocab : u32) (logits : u32) : () =
+    $'if (!pos == 0) for (unsigned int i = 0; i < !vocab; i++) { int b; memcpy(&b, &!s[!logits + i], 4); \
+        printf("lane %u: %d", i, b); putchar(10); }' : ()
+
+:= argmax_of (s : floats) (vocab : u32) (logits : u32) : u32 =
+    $'[&]{ unsigned int b = 0; for (unsigned int i = 1; i < !vocab; \
+        i++) if (!s[!logits + i] > !s[!logits + b]) b = i; return b; }()' : u32
+
+:= forward_pos (s : floats) (w : words) (pos : u32) (tok : u32) (dims : u32) (hid : u32) (n : u32) (kv : u32) : () =
+    $'memcpy(&!s[0], &!w[7 + !tok * !dims], !dims * 4)' : ()
+    layer_loop s w dims hid kv 0u32 n pos
+    launch s w 7u32 0u32 pos dims
+
+:= pick_token (s : floats) (pos : u32) (vocab : u32) (logits : u32) : u32 =
+    dump_logits s pos vocab logits
+    := best = argmax_of s vocab logits
+    $'printf("tok %u %u", !pos, !best); putchar(10)' : ()
+    best
+
+:= step_pos (s : floats) (w : words) (pos : u32) (tok : u32) : u32 =
+    := dims, hidden, n, vocab, kv = shape_of w
+    := lg = 3u32 * dims + hidden
+    forward_pos s w pos tok dims hidden n kv
+    launch s w 8u32 0u32 pos vocab
+    pick_token s pos vocab lg
+
+:~ pos_loop (s : floats) (w : words) (pos : u32) (steps : u32) (tok : u32) : () =
+    ? pos = steps
+    ?> ()
+    |:
+        := best = step_pos s w pos tok
+        pos_loop s w (pos + 1u32) steps best
+
+:= read_weights (w : words) : () =
+    open_weights ()
+    $'long n = ftell(f); fseek(f, 0, SEEK_SET); if (cudaMallocManaged(&!w, n)) exit(5)' : ()
+    $'if (fread(!w, 1, n, f) < (size_t)n) exit(6); fclose(f)' : ()
+
+:= zeroed_cells (w : words) : floats =
+    := cells = cells_of w
+    := s = $'float * \v = nullptr' : floats
+    $'if (cudaMallocManaged(&!s, !cells * sizeof(float))) exit(3); memset(!s, 0, !cells * sizeof(float))' : ()
+    s
+
+:~ run_forward (steps : u32) : () =
+    := w = $'unsigned int * \v = nullptr' : words
+    read_weights w
+    := s = zeroed_cells w
+    pos_loop s w 0u32 steps 1u32
+    $'cudaFree(!s); cudaFree(!w)' : ()
+
+:= main () : i32 =
+    := vars = ~~> CudaHost run_forward 20u32
+    $'kernel(#vars)' : ()
+    0i32

@@ -1,0 +1,63 @@
+///- --package .
+:# es_gold_guard static =
+    :< testing
+
+:< sm'_operators
+
+:== pair = es_gold_tie::validation_pair
+
+:== pick = es_gold_tie::tie_pick
+
+:= slow_ms (s : pair) : i64 = conv (0 - s::clear)
+
+:= within (guard_percent : i32) (student : pair) (s : pair) : bool =
+    slow_ms s * 100i64 <= slow_ms student * conv (100 + guard_percent)
+
+:= admitted (g : i32) (student : pair) (s : pair) (p : pick) : bool =
+    within g student s && es_gold_tie::kept es_gold_tie::LeadGold s p
+
+:== guard_run = { g : i32; student : pair; v : es_validated::validated_plan }
+
+:= candidate_of (r : network::weight_round) (s : pair) : pick =
+    { w = r::parent::w; at = r::index; gold = s::gold; clear = s::clear }
+
+:= guarded_better (k : guard_run) (r : network::weight_round) (p : pick) : pick =
+    := s = es_gold_tie::validation_of k::v r::parent::w
+    ? admitted k::g k::student s p ?> candidate_of r s |: p
+
+:~ ^ climb_guarded (k : guard_run) (r : network::weight_round) (p : pick) : pick =
+    := best = guarded_better k r p
+    ? r::index < k::v::base::last_generation ?> climb_guarded k (curve::next_round k::v::base r) best |: best
+
+:= run_of (g : i32) (v : es_validated::validated_plan) (start : network::weights) : guard_run =
+    { g = g; student = es_gold_tie::validation_of v start; v = v }
+
+:= guarded_from (g : i32) (v : es_validated::validated_plan) (start : network::weights) (seed : u32) : pick =
+    climb_guarded (run_of g v start) (es_gold_pick::first_gold_round v start seed) (es_gold_tie::nothing_tied start)
+
+:= print_guard_seed (q : es_validated::validated_plan) (seed : u32) : () =
+    := p = guarded_from 0 q (bc_student::student_weights ()) seed
+    console::write_line (es_paired_gold::both_text q seed (es_gold_tie::as_pick p))
+    es_gold_wide::print_heldout q seed p
+
+:~ ^ print_guard_seeds (q : es_validated::validated_plan) (seed : u32) (last : u32) : () =
+    ? seed <= last ?>
+        print_guard_seed q seed
+        print_guard_seeds q (seed + 1u32) last
+
+:= main () : i32 =
+    console::write_line (es_paired_gold::header ())
+    := first = es_gold_tie::seed_env "TIBIA_SEED_FIRST" 89u32
+    print_guard_seeds (es_gold_wide::env_plan ()) first (es_gold_tie::seed_env "TIBIA_SEED_LAST" 100u32)
+    0i32
+
+:= student_pair () : pair = { gold = 0 - 1000; clear = 0 - 50000 }
+
+///> c
+:# a_slower_candidate_is_not_admitted =
+    := slower, equal = { gold = 0 - 500; clear = 0 - 50001 }, { gold = 0; clear = 0 - 50000 }
+    (within 0 (student_pair ()) slower, within 0 (student_pair ()) equal) |> _assert_eq (!-, !+)
+
+///> c
+:# the_guard_works_past_the_i32_range_of_validation_ms =
+    within 0 { gold = 0; clear = 0 - 85000000 } { gold = 0; clear = 0 - 84999999 } |> _assert_eq !+

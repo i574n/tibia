@@ -1,0 +1,22 @@
+packageDir = '../../deps/spiral/lib'
+packages = ['|core-', 'spiral-', '../../lib-']
+modules = '''
+cuda_common
+wgsl_common
+cuda_attn
+wgsl_attn_probe
+cuda_layer_iso
+wgsl_layer_iso
+cuda_forward
+wgsl_forward
+cuda_forward_wp
+cuda_forward_shaped
+cuda_matmul_grad
+cuda_rmsnorm_grad
+cuda_rope_grad
+cuda_attn_grad
+wgsl_forward_mp2
+wgsl_forward_mp3
+wgsl_forward_shaped
+wgsl_forward_grid
+'''

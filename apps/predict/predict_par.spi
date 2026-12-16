@@ -1,0 +1,69 @@
+///- --package .
+:# predict_par static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:== row8 = i32 * i32 * i32 * i32 * i32 * i32 * i32 * i32
+
+:= tables () : i32 = 4
+
+:= block_count () : i32 =
+    := block = range_of (held_out_block ())
+    block::count
+
+:= seed_of (i : i32) : u32 =
+    := block = range_of (held_out_block ())
+    block::first + conv i
+
+:= arm_tactic (arm : i32) : tactic = ? arm = 0 ?> cavebot_with_heal 160 |: live_retreat_tactic 160 2
+
+:= clear_job (arm : i32) (i : i32) : row8 =
+    := elapsed, p = clear_run (predict::arena_spot (:< creatures ;; Cyclops)) (arm_tactic arm) (seed_of i) 6000
+    := h = p::hunter::counts
+    1, arm, i, h::retreats, h::hits_taken, units::value_of h::damage_taken, h::potions, elapsed
+
+:= hunter_values (camp : camp) (i : i32) ((dt, p) : i32 * pack) : row8 =
+    := h = p::hunter::counts
+    := cleared : i32 = ? all_killed camp p ?> 1 |: 0
+    2, i, p::score::kills, cleared, dt, h::potions, h::hits_taken, units::value_of h::damage_taken
+
+:= hunter_job (i : i32) : row8 =
+    := camp = predict::arena_spot (:< creatures ;; Hunter)
+    hunter_values camp i (clear_run camp (cavebot_with_heal 160) (seed_of i) 2000i32)
+
+:= hunt_job (i : i32) : row8 =
+    := p = simulate (predict::canary_ground ()) (cavebot_with_heal 160) (seed_of i) (scenario_ticks ())
+    := h = p::hunter::counts
+    3, i, p::score::kills, h::hits_taken, units::value_of h::damage_taken, h::potions, 0, 0
+
+:= table_row (table : i32) (i : i32) : row8 =
+    ? table < 2 ?> clear_job table i |? table = 2 ?> hunter_job i |: hunt_job i
+
+:= job_row (count : i32) (job : i32) : row8 = table_row (job / count) (job % count)
+
+:= row_text ((tag, a, b, c, d, e, f, g) : row8) : string =
+    := head = "" ++#? tag |> predict::tabbed a |> predict::tabbed b |> predict::tabbed c
+    := five = head |> predict::tabbed d |> predict::tabbed e
+    ? tag = 3 ?> five |: five |> predict::tabbed f |> predict::tabbed g
+
+:= sweep () : list row8 =
+    := count = block_count ()
+    listm::init (tables () * count) id |> parallel::map (job_row count)
+
+///> c
+:# jobs_walk_the_tables_in_serial_order =
+    := ~count = 3i32
+    listm::init (tables () * count) id
+    |> listm::fold (\ acc job => acc ++# "" ++#? (job / count) ++# ":" ++#? (job % count) ++# " ") ""
+    |> _assert_eq "0:0 0:1 0:2 1:0 1:1 1:2 2:0 2:1 2:2 3:0 3:1 3:2 "
+
+///> c
+:# rows_format_like_the_serial_tables =
+    (row_text (3, 4, 7, 1, 2, 3, 0, 0), row_text (1, 0, 4, 5, 6, 7, 8, 9))
+    |> _assert_eq ("3\t4\t7\t1\t2\t3", "1\t0\t4\t5\t6\t7\t8\t9")
+
+:= main () =
+    sweep () |> listm::fold (\ () r => console::write_line (row_text r)) ()
+    0i32

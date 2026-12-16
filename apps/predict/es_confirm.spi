@@ -1,0 +1,15 @@
+///- --package .
+:# es_confirm static =
+    :< testing
+
+:< sm'_operators
+:< hunting_pack
+
+:= confirm_plan () : curve::curve_plan =
+    { heldout_first = 4201; heldout_count = 200; train_seeds = 32; last_generation = 8; train_margin_percent = 100 }
+
+:= main () : i32 =
+    curve::header ()
+    curve::fixed_rows (confirm_plan ())
+    curve::print_arm_seeds (confirm_plan ()) "es_from_zero" (network::zero_weights ()) 1u32 8u32
+    0i32
