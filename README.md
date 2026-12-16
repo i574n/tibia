@@ -2,8 +2,9 @@
 
 [![깃허브 코드스페이스](https://github.com/codespaces/badge.svg)](https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=1423729610)
 
-A typed Tibia-rules simulator in Spiral, compiled to C, Rust and WGSL (GPU) from one source, used to train agents that
-are measured against the best open-source Tibia bots on a public, reproducible benchmark: the **OT Agent Arena**.
+A typed Tibia-rules simulator, compiled to C, Rust and WGSL (GPU) from one source, used to train agents that are
+thrown against the best open-source Tibia bots on a public, reproducible benchmark: the **OT Agent Arena**. No
+private servers, no cherry-picked replays: if an agent wins, anyone can rerun the fight and watch it win again.
 
 ## Status 2026-10-30
 
